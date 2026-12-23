@@ -1,0 +1,20 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+node_modules/
+dist/
+*.tsbuildinfo
+test-results/
+playwright-report/
+# clones, datasets and scratch output; never committed
+/.cache/
+/data/
+.claude/settings.local.json
