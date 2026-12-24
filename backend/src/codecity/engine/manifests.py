@@ -9,9 +9,11 @@ from typing import Any, NamedTuple
 
 _ENTRY_FIELDS = ("source", "types", "typings", "module", "main")
 _CONDITIONS = ("source", "types", "import", "module", "require", "node", "default")
-_JSONC_TOKEN = re.compile(
-    r'("(?:[^"\\]|\\.)*")|//[^\n]*|/\*.*?\*/|,(?=\s*(?:(?://[^\n]*|/\*.*?\*/)\s*)*[}\]])', re.S
-)
+# Hostile input. Every repetition is possessive and an unfinished string or comment runs to the end
+# of the text, so no character is looked at more than a few times.
+_STRING = r'("(?:[^"\\]|\\.)*+(?:"|\\?\Z))'
+_COMMENT = re.compile(rf"{_STRING}|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+(?:\*/|\Z)", re.S)
+_TRAILING_COMMA = re.compile(rf"{_STRING}|,(?=\s*+[}}\]])", re.S)
 
 
 class Alias(NamedTuple):
@@ -64,7 +66,8 @@ def _first_path(node: Any) -> str | None:
 
 
 def _load(data: bytes) -> dict[str, Any]:
-    text = _JSONC_TOKEN.sub(lambda m: m[1] or "", data.decode("utf-8-sig", "replace"))
+    text = _COMMENT.sub(lambda m: m[1] or " ", data.decode("utf-8-sig", "replace"))
+    text = _TRAILING_COMMA.sub(lambda m: m[1] or "", text)
     try:
         value = json.loads(text)
     except (ValueError, RecursionError):
