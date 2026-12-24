@@ -54,6 +54,15 @@ def test_rejects_bad_input() -> None:
         Writer().csr("PATH", [0, 2, 1], {"snap": [0], "path": [0]})
 
 
+@pytest.mark.parametrize("tag", [b"STRS", b"TIME"])
+@pytest.mark.parametrize("offsets", [(0, 8, 0, 8), (4, 4, 4, 4), (0, 0, 0, 0xFFFFFFF0)])
+def test_rejects_offsets_that_reuse_or_overrun_data(tag: bytes, offsets: tuple[int, ...]) -> None:
+    body = struct.pack("<4I", *offsets) + b"abcdefgh"
+    data = struct.pack("<4sHHII", MAGIC, 1, 0, 0, 1) + struct.pack("<4sIII", tag, 32, len(body), 3) + body
+    with pytest.raises(FormatError):
+        read(data)
+
+
 @given(st.lists(st.lists(st.integers(0, 119), max_size=5), max_size=20))
 def test_csr_property(rows: list[list[int]]) -> None:
     offsets = np.cumsum([0] + [len(r) for r in rows])

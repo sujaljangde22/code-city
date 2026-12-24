@@ -28,6 +28,7 @@ One analysed repository is one `CCTY` container. The Python writer/reader is
 - **file index** `0..F-1`: one *identity*, stable across renames. Files are sorted by
   `(district, path)`, so each district is one contiguous range.
 - **snapshot index** `0..S-1`: oldest to newest, `S <= 120`. The last one is HEAD.
+  Order is mainline order. `SNAP.time` is the raw committer time, which can step backwards.
 - **string index**: into `STRS`.
 
 ## Sections
@@ -53,8 +54,8 @@ Row `i` owns entries `offsets[i] .. offsets[i+1]-1`.
 **TIME** is a step function. An entry's values hold from `snap` until the file's next
 entry. Before the first entry the file does not exist. `loc = NONE` means the file is
 absent from that snapshot on (deleted; it may be revived by a later entry).
-`complexity` is the sum of cyclomatic complexity over the file's functions plus 1 for
-module level; 0 when the language is not parsed. u16 columns saturate at 65535.
+`complexity` is the sum of cyclomatic complexity over the file's functions and its
+module-level code; 0 when the language is not parsed. u16 columns saturate at 65535.
 
 **HEAT** holds totals for commits in `(snap[i-1], snap[i]]`, not running totals.
 `churn` = lines added + deleted. `fixes` = commits classified as bug fixes.
@@ -65,7 +66,7 @@ Names only. Emails are used in memory to merge identities and are never written.
 **IMPT** one edge may appear in several rows if it was removed and re-added.
 
 **COUP.kind**: 0 = an import links the pair in some snapshot, 1 = **hidden**: both files are in a
-parsed language and no import ever linked them, 2 = unknown: at least one file is
+parsed language and no import ever linked them directly (a path through a third file still counts as hidden), 2 = unknown: at least one file is
 not parsed, so the absence of an import proves nothing.
 
 **PATH** has rows only for files that were renamed: the full path in force from `snap` on.
