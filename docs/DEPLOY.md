@@ -6,7 +6,8 @@ There are two ways to run it in public:
   repositories cannot be analysed.
 - **[The whole service](#the-whole-service)** on one small server, with Docker Compose and Caddy.
 
-Neither has been deployed yet. [What was rehearsed](#what-was-rehearsed) says which steps were tried and where.
+The static site is online at <https://code-city-three.vercel.app/>. The whole service has not been deployed yet.
+[What was rehearsed](#what-was-rehearsed) says which steps were tried and where.
 
 ## A static site
 
@@ -172,6 +173,8 @@ real repositories, the firewall rules, an update with a job running, backup, a d
 going back across a migration. Later the same day the finished version was started once more on Docker Desktop,
 with a backup and a restore. The static build was tested on `deploy/static/nginx.conf`,
 and once more from a clean copy with the commands of `vercel.json`, on a small local server that follows its rules.
+Then it went to Vercel, where the same test passed, all six cities opened without an error, and the headers and the
+caching were as `vercel.json` says.
 
-Not tried: a real certificate, a server at a provider, an x86-64 machine, starting the rules at boot, Vercel
-itself, `_headers` on Netlify or Cloudflare Pages.
+Not tried: a real certificate for the whole service, a server at a provider, an x86-64 machine, starting the rules at
+boot, `_headers` on Netlify or Cloudflare Pages.

@@ -2,6 +2,9 @@
 
 **Paste a public GitHub repository and walk through its history as a city at dusk.**
 
+**[Open the live demo](https://code-city-three.vercel.app/)**: six finished cities, nothing to install. To build a city from
+another repository, [run it yourself](#run-it).
+
 [![A flight over the city of vuejs/core](docs/images/flyover.webp)](docs/images/flyover.mp4)
 
 Every building is a file. Press play and the city grows from the first commit to the last one.
