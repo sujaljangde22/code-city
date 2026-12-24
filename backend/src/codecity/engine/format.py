@@ -175,13 +175,15 @@ def read(data: bytes) -> Container:
         if tag == "META":
             meta = json.loads(bytes(view))
         elif tag == "STRS":
-            starts = _take(view, 0, _U32, rows + 1, tag)
+            starts = _offsets(view, rows, tag)
             blob = bytes(view[4 * (rows + 1) :])
+            if int(starts[-1]) > len(blob):
+                raise FormatError(f"{tag}: column out of bounds")
             strings = [blob[a:b].decode("utf-8") for a, b in itertools.pairwise(starts)]
         elif tag in PLAIN:
             sections[tag] = _columns(view, 0, [(n, d, rows * w) for n, d, w in PLAIN[tag]], tag)
         elif tag in CSR:
-            starts = _take(view, 0, _U32, rows + 1, tag)
+            starts = _offsets(view, rows, tag)
             nnz = int(starts[-1])
             spec = [(n, d, nnz) for n, d in CSR[tag]] + [(n, d, rows) for n, d in CSR_TRAILING.get(tag, [])]
             sections[tag] = {"offsets": starts, **_columns(view, 4 * (rows + 1), spec, tag)}
@@ -192,6 +194,14 @@ def _take(view: memoryview, at: int, dtype: np.dtype[Any], length: int, tag: str
     if at + length * dtype.itemsize > len(view):
         raise FormatError(f"{tag}: column out of bounds")
     return np.frombuffer(view, dtype, length, at)
+
+
+def _offsets(view: memoryview, rows: int, tag: str) -> Array:
+    """Offsets that go backwards would let a small file claim the same bytes again and again."""
+    starts = _take(view, 0, _U32, rows + 1, tag)
+    if starts[0] != 0 or np.any(starts[1:] < starts[:-1]):
+        raise FormatError(f"{tag}: offsets must start at 0 and never decrease")
+    return starts
 
 
 def _columns(
