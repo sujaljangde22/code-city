@@ -134,3 +134,10 @@ def test_tsconfig_with_comments() -> None:
         ("@/*", ("./src/app/*", "./src/lib//*")),
         ("*", ("./src/*",)),
     ]
+
+
+def test_comments_between_a_comma_and_the_next_item_keep_the_comma() -> None:
+    data = (
+        b'{"compilerOptions": {"strict": true, /* one */ /* two */\n// three\n"baseUrl": "lib" /* end */, }}'
+    )
+    assert [(a.pattern, a.targets) for a in tsconfig_aliases(data)] == [("*", ("lib/*",))]

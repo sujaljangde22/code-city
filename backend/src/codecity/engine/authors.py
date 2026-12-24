@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-_EMAIL = re.compile(r"[<(\[]?[^\s<>()\[\]]+@[^\s<>()\[\]]+\.[^\s<>()\[\]]+[>)\]]?")
+_WORD = re.compile(r"[^\s<>()\[\]]++")
+_EMPTY_BRACKETS = re.compile(r"<\s*+>|\(\s*+\)|\[\s*+\]")
+_MAX_NAME = 100
 
 
 class AuthorTable:
@@ -38,4 +40,6 @@ class AuthorTable:
 
 
 def _without_email(name: str) -> str:
-    return " ".join(_EMAIL.sub(" ", name).split())
+    """Drops every word with an @ inside. A leading one is a handle and stays."""
+    name = _WORD.sub(lambda word: "" if "@" in word[0][1:] else word[0], name)
+    return " ".join(_EMPTY_BRACKETS.sub(" ", name).split())[:_MAX_NAME].rstrip()
