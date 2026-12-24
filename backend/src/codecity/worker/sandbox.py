@@ -19,6 +19,8 @@ from typing import Any
 from codecity.worker import landlock
 
 _SYSTEM_READ = ("/usr", "/lib", "/lib64", "/bin", "/etc", "/proc", "/dev/null", "/dev/zero", "/dev/urandom")
+# Outside containers this is often a link to a file under /run. The rule is for the file it leads to.
+_RESOLVER = "/etc/resolv.conf"
 _SYSTEM_WRITE = ("/dev/null", "/dev/shm")  # noqa: S108 - semaphores of multiprocessing live there
 
 
@@ -57,7 +59,7 @@ def apply(policy: Policy) -> None:
             Path("/proc/self/oom_score_adj").write_text("1000")
     interpreter = (sys.prefix, sys.base_prefix, str(Path(__file__).parents[2]))
     landlock.restrict(
-        read=(*_SYSTEM_READ, *interpreter, *policy.read),
+        read=(*_SYSTEM_READ, *interpreter, *policy.read, *((_RESOLVER,) if policy.connect_ports else ())),
         write=(*_SYSTEM_WRITE, *policy.write),
         connect_ports=policy.connect_ports,
     )

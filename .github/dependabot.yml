@@ -14,6 +14,10 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       web: { patterns: ["*"] }
+    ignore:
+      # typescript-eslint has to support a new major version first.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: uv
     directory: /backend

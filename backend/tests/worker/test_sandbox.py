@@ -68,6 +68,32 @@ def test_only_the_listed_ports_can_be_reached(tmp_path: Path) -> None:
 
 
 @needs_landlock
+@pytest.mark.parametrize(("ports", "seen"), [((443,), "nameserver"), ((), "PermissionError")])
+def test_name_servers_can_be_read_through_a_link_but_only_with_a_network(tmp_path: Path, ports, seen) -> None:
+    """Ubuntu keeps them under /run, which is closed otherwise. Containers have the file itself in /etc."""
+    kept, link = tmp_path / "run" / "resolv.conf", tmp_path / "resolv.conf"
+    kept.parent.mkdir()
+    kept.write_text("nameserver")
+    (kept.parent / "other").write_text("other")
+    link.symlink_to(kept)
+    policy = Policy(1 << 31, 20, 1_000_000, (), (), ports)
+    code = f"""
+from codecity.worker import sandbox
+sandbox._RESOLVER = {str(link)!r}
+sandbox.apply(sandbox.Policy.parse({policy.dump()!r}))
+for path in {str(link)!r}, {str(kept.parent / "other")!r}:
+    try:
+        print(open(path).read())
+    except OSError as error:
+        print(type(error).__name__)
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=30, check=False
+    )
+    assert done.stdout.split() == [seen, "PermissionError"]
+
+
+@needs_landlock
 def test_the_worker_is_out_of_reach(tmp_path: Path) -> None:
     assert "PermissionError" in sandboxed(tmp_path, f"import os; os.kill({os.getpid()}, 0)").stderr
     assert "PermissionError" in sandboxed(tmp_path, f"open('/proc/{os.getpid()}/environ').read()").stderr

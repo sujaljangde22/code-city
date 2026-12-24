@@ -129,7 +129,7 @@ The [model card](docs/MODEL_CARD.md) has every repository, baseline and weakness
 
 ## Work on it
 
-Needs [uv](https://docs.astral.sh/uv/), Node 24, Docker, and git.
+Needs [uv](https://docs.astral.sh/uv/), Node 24, Docker, and git. The worker uses git 2.47; 2.39 is too old and fails tests.
 
 ```sh
 cd backend && uv sync --all-extras --all-groups
@@ -144,7 +144,7 @@ npm run bench                                           # rewrites docs/benchmar
 
 | tests | |
 |---|--:|
-| Backend: engine, model, API, queue, sandbox | 567 |
+| Backend: engine, model, API, queue, sandbox | 569 |
 | Web: decoder, layout, camera, interface | 228 |
 | Drawing on a real GPU | 15 |
 | Whole stack in a browser, accessibility included | 27 |
