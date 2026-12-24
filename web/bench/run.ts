@@ -165,6 +165,11 @@ take turns: ${report.rounds} rounds of ${report.framesPerRound} frames each. An 
 once. Its numbers were mostly the clock's and cannot be compared with these. GPU timer queries are left out for the same
 reason: they count time at whatever clock the GPU happens to run.
 
+Small cities still show single slow frames, in other scenarios on every run and up to 23 ms, while the large ones stay even. On
+24 December 2026 vuejs/core was no worse after 12 other cities than in a new browser, so nothing piles up. The likely reason is
+the same clock, which a small city does not keep busy; that was not proven. In the app's own loop, three runs with vuejs/core had
+no late frame in 3,615.
+
 | scenario | what happens |
 |---|---|
 | orbit | the camera circles the city |

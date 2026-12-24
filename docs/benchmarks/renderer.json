@@ -1,10 +1,10 @@
 {
- "date": "2026-12-24T05:37:34.757Z",
+ "date": "2026-12-24T06:36:40.873Z",
  "machine": {
   "cpu": "Apple M5",
   "memoryGb": 16,
   "os": "darwin 27.2.0",
-  "loadAverage": 6.8
+  "loadAverage": 1.8
  },
  "viewport": {
   "width": 1920,
@@ -25,13 +25,13 @@
    "load": {
     "files": 1000,
     "bytes": 279100,
-    "decodeMs": 2.9000000059604645,
-    "layoutMs": 7,
-    "expandMs": 15.599999994039536,
-    "totalMs": 255.7000000178814,
-    "longestTaskMs": 140,
+    "decodeMs": 0.9000000059604645,
+    "layoutMs": 1.7000000178813934,
+    "expandMs": 4.799999982118607,
+    "totalMs": 108.09999999403954,
+    "longestTaskMs": 67,
     "textureBytes": 481440,
-    "heapMb": 11.474403381347656
+    "heapMb": 9.900711059570312
    },
    "samples": [
     {
@@ -39,40 +39,40 @@
      "drawCalls": 151,
      "triangles": 100135,
      "picks": 0,
-     "frameMedian": 8.599999994039536,
-     "frameP95": 10.5
+     "frameMedian": 4.5,
+     "frameP95": 11.900000005960464
     },
     {
      "scenario": "playback",
      "drawCalls": 214,
      "triangles": 133927,
      "picks": 0,
-     "frameMedian": 9,
-     "frameP95": 11.5
+     "frameMedian": 4.600000023841858,
+     "frameP95": 11.900000005960464
     },
     {
      "scenario": "walk",
      "drawCalls": 81,
      "triangles": 63701,
      "picks": 0,
-     "frameMedian": 9.299999982118607,
-     "frameP95": 12.300000011920929
+     "frameMedian": 4.4000000059604645,
+     "frameP95": 7.600000023841858
     },
     {
      "scenario": "pick",
      "drawCalls": 162,
      "triangles": 105655,
      "picks": 200,
-     "frameMedian": 8.700000017881393,
-     "frameP95": 12
+     "frameMedian": 4.300000011920929,
+     "frameP95": 4.799999982118607
     },
     {
      "scenario": "everything",
      "drawCalls": 228,
      "triangles": 145387,
      "picks": 120,
-     "frameMedian": 9.199999988079071,
-     "frameP95": 11.5
+     "frameMedian": 4.799999982118607,
+     "frameP95": 10.699999988079071
     }
    ]
   },
@@ -82,13 +82,13 @@
    "load": {
     "files": 5000,
     "bytes": 1361868,
-    "decodeMs": 3.2999999821186066,
-    "layoutMs": 5.9000000059604645,
-    "expandMs": 30,
-    "totalMs": 131.59999999403954,
+    "decodeMs": 1.4000000059604645,
+    "layoutMs": 2.199999988079071,
+    "expandMs": 13,
+    "totalMs": 71.59999999403954,
     "longestTaskMs": 0,
     "textureBytes": 2407200,
-    "heapMb": 21.361411094665527
+    "heapMb": 21.650023460388184
    },
    "samples": [
     {
@@ -96,40 +96,40 @@
      "drawCalls": 165,
      "triangles": 480545,
      "picks": 0,
-     "frameMedian": 10.199999988079071,
-     "frameP95": 14.5
+     "frameMedian": 5,
+     "frameP95": 5.5999999940395355
     },
     {
      "scenario": "playback",
      "drawCalls": 235,
      "triangles": 627665,
      "picks": 0,
-     "frameMedian": 11.300000011920929,
-     "frameP95": 14.099999994039536
+     "frameMedian": 5.199999988079071,
+     "frameP95": 5.9000000059604645
     },
     {
      "scenario": "walk",
      "drawCalls": 69,
      "triangles": 219125,
      "picks": 2,
-     "frameMedian": 8.300000011920929,
-     "frameP95": 12.300000011920929
+     "frameMedian": 4.0999999940395355,
+     "frameP95": 4.200000017881393
     },
     {
      "scenario": "pick",
      "drawCalls": 178,
      "triangles": 504857,
      "picks": 204,
-     "frameMedian": 10.900000005960464,
-     "frameP95": 13.799999982118607
+     "frameMedian": 4.9000000059604645,
+     "frameP95": 5.0999999940395355
     },
     {
      "scenario": "everything",
      "drawCalls": 251,
      "triangles": 695773,
      "picks": 160,
-     "frameMedian": 11.799999982118607,
-     "frameP95": 14.800000011920929
+     "frameMedian": 6.0999999940395355,
+     "frameP95": 19.69999998807907
     }
    ]
   },
@@ -139,13 +139,13 @@
    "load": {
     "files": 10000,
     "bytes": 2720068,
-    "decodeMs": 10.299999982118607,
-    "layoutMs": 17,
-    "expandMs": 121.5,
-    "totalMs": 277.09999999403954,
+    "decodeMs": 2.5999999940395355,
+    "layoutMs": 2.300000011920929,
+    "expandMs": 23.599999994039536,
+    "totalMs": 85,
     "longestTaskMs": 0,
     "textureBytes": 4806240,
-    "heapMb": 45.95474815368652
+    "heapMb": 60.53455066680908
    },
    "samples": [
     {
@@ -153,40 +153,40 @@
      "drawCalls": 165,
      "triangles": 944849,
      "picks": 0,
-     "frameMedian": 11.699999988079071,
-     "frameP95": 14.400000005960464
+     "frameMedian": 6.4000000059604645,
+     "frameP95": 9.800000011920929
     },
     {
      "scenario": "playback",
      "drawCalls": 235,
      "triangles": 1242257,
      "picks": 0,
-     "frameMedian": 13.099999994039536,
-     "frameP95": 16.600000023841858
+     "frameMedian": 6.299999982118607,
+     "frameP95": 7.399999976158142
     },
     {
      "scenario": "walk",
      "drawCalls": 59,
      "triangles": 335717,
      "picks": 0,
-     "frameMedian": 9.900000005960464,
-     "frameP95": 13
+     "frameMedian": 4.5999999940395355,
+     "frameP95": 5.200000017881393
     },
     {
      "scenario": "pick",
      "drawCalls": 176,
      "triangles": 976817,
      "picks": 204,
-     "frameMedian": 11.600000023841858,
-     "frameP95": 15
+     "frameMedian": 6.100000023841858,
+     "frameP95": 7
     },
     {
      "scenario": "everything",
      "drawCalls": 248,
      "triangles": 1356161,
      "picks": 144,
-     "frameMedian": 12.700000017881393,
-     "frameP95": 15
+     "frameMedian": 7,
+     "frameP95": 8.199999988079071
     }
    ]
   },
@@ -196,13 +196,13 @@
    "load": {
     "files": 7429,
     "bytes": 2148528,
-    "decodeMs": 14.599999994039536,
-    "layoutMs": 13.399999976158142,
-    "expandMs": 52.80000001192093,
-    "totalMs": 186.2999999821186,
+    "decodeMs": 3.2999999821186066,
+    "layoutMs": 2.5,
+    "expandMs": 17.100000023841858,
+    "totalMs": 73.19999998807907,
     "longestTaskMs": 0,
     "textureBytes": 3565920,
-    "heapMb": 35.88384437561035
+    "heapMb": 38.566203117370605
    },
    "samples": [
     {
@@ -210,40 +210,40 @@
      "drawCalls": 165,
      "triangles": 694247,
      "picks": 0,
-     "frameMedian": 10.699999988079071,
-     "frameP95": 12.5
+     "frameMedian": 5.699999988079071,
+     "frameP95": 8.700000017881393
     },
     {
      "scenario": "playback",
      "drawCalls": 235,
      "triangles": 915707,
      "picks": 0,
-     "frameMedian": 11.099999994039536,
-     "frameP95": 13.399999976158142
+     "frameMedian": 5.800000011920929,
+     "frameP95": 6.700000017881393
     },
     {
      "scenario": "walk",
      "drawCalls": 60,
      "triangles": 252381,
      "picks": 2,
-     "frameMedian": 9.099999994039536,
-     "frameP95": 11.800000011920929
+     "frameMedian": 4.699999988079071,
+     "frameP95": 6.0999999940395355
     },
     {
      "scenario": "pick",
      "drawCalls": 175,
      "triangles": 738467,
      "picks": 196,
-     "frameMedian": 10.700000017881393,
-     "frameP95": 12.5
+     "frameMedian": 5.5999999940395355,
+     "frameP95": 7.199999988079071
     },
     {
      "scenario": "everything",
      "drawCalls": 247,
      "triangles": 1032419,
      "picks": 56,
-     "frameMedian": 12,
-     "frameP95": 14.599999994039536
+     "frameMedian": 7.200000017881393,
+     "frameP95": 8.800000011920929
     }
    ]
   },
@@ -253,13 +253,13 @@
    "load": {
     "files": 675,
     "bytes": 137476,
-    "decodeMs": 1.9000000059604645,
-    "layoutMs": 2.2999999821186066,
-    "expandMs": 13.300000011920929,
-    "totalMs": 207.59999999403954,
+    "decodeMs": 0.6000000238418579,
+    "layoutMs": 0.29999998211860657,
+    "expandMs": 3.300000011920929,
+    "totalMs": 40.80000001192093,
     "longestTaskMs": 0,
     "textureBytes": 326400,
-    "heapMb": 22.725165367126465
+    "heapMb": 24.455856323242188
    },
    "samples": [
     {
@@ -267,40 +267,40 @@
      "drawCalls": 99,
      "triangles": 65539,
      "picks": 0,
-     "frameMedian": 8.699999988079071,
-     "frameP95": 11.800000011920929
+     "frameMedian": 4.0999999940395355,
+     "frameP95": 12.200000017881393
     },
     {
      "scenario": "playback",
      "drawCalls": 131,
      "triangles": 85915,
      "picks": 0,
-     "frameMedian": 7.9000000059604645,
-     "frameP95": 9.699999988079071
+     "frameMedian": 3.899999976158142,
+     "frameP95": 4.5
     },
     {
      "scenario": "walk",
      "drawCalls": 54,
      "triangles": 41203,
      "picks": 0,
-     "frameMedian": 8.299999982118607,
-     "frameP95": 10.400000005960464
+     "frameMedian": 4.199999988079071,
+     "frameP95": 5.5
     },
     {
      "scenario": "pick",
      "drawCalls": 110,
      "triangles": 78475,
      "picks": 128,
-     "frameMedian": 8.200000017881393,
-     "frameP95": 10.200000017881393
+     "frameMedian": 4,
+     "frameP95": 4.300000011920929
     },
     {
      "scenario": "everything",
      "drawCalls": 148,
      "triangles": 106391,
      "picks": 56,
-     "frameMedian": 8.900000005960464,
-     "frameP95": 11.400000005960464
+     "frameMedian": 4,
+     "frameP95": 11.800000011920929
     }
    ]
   },
@@ -310,13 +310,13 @@
    "load": {
     "files": 436,
     "bytes": 124048,
-    "decodeMs": 1.300000011920929,
-    "layoutMs": 1.800000011920929,
-    "expandMs": 8.799999982118607,
-    "totalMs": 166.7000000178814,
+    "decodeMs": 0.3999999761581421,
+    "layoutMs": 0.30000001192092896,
+    "expandMs": 1.300000011920929,
+    "totalMs": 44.099999994039536,
     "longestTaskMs": 0,
     "textureBytes": 212160,
-    "heapMb": 9.721577644348145
+    "heapMb": 9.720842361450195
    },
    "samples": [
     {
@@ -324,40 +324,40 @@
      "drawCalls": 86,
      "triangles": 45413,
      "picks": 0,
-     "frameMedian": 7.4000000059604645,
-     "frameP95": 8.800000011920929
+     "frameMedian": 8.5,
+     "frameP95": 11.599999994039536
     },
     {
      "scenario": "playback",
      "drawCalls": 113,
      "triangles": 56513,
      "picks": 0,
-     "frameMedian": 8.199999988079071,
-     "frameP95": 10.799999982118607
+     "frameMedian": 4.0999999940395355,
+     "frameP95": 11.800000011920929
     },
     {
      "scenario": "walk",
      "drawCalls": 49,
      "triangles": 28739,
      "picks": 2,
-     "frameMedian": 7.9000000059604645,
-     "frameP95": 9.699999988079071
+     "frameMedian": 4.5,
+     "frameP95": 5.800000011920929
     },
     {
      "scenario": "pick",
      "drawCalls": 96,
      "triangles": 52217,
      "picks": 172,
-     "frameMedian": 7.5,
-     "frameP95": 9.299999982118607
+     "frameMedian": 4.199999988079071,
+     "frameP95": 4.600000023841858
     },
     {
      "scenario": "everything",
      "drawCalls": 127,
      "triangles": 70769,
      "picks": 80,
-     "frameMedian": 7.800000011920929,
-     "frameP95": 9.300000011920929
+     "frameMedian": 4.5999999940395355,
+     "frameP95": 5.9000000059604645
     }
    ]
   },
@@ -367,13 +367,13 @@
    "load": {
     "files": 364,
     "bytes": 96776,
-    "decodeMs": 0.5999999940395355,
+    "decodeMs": 0.3999999761581421,
     "layoutMs": 0.30000001192092896,
-    "expandMs": 1.4000000059604645,
-    "totalMs": 43.89999997615814,
+    "expandMs": 0.5999999940395355,
+    "totalMs": 26.099999994039536,
     "longestTaskMs": 0,
     "textureBytes": 179520,
-    "heapMb": 14.094079971313477
+    "heapMb": 9.290949821472168
    },
    "samples": [
     {
@@ -381,40 +381,40 @@
      "drawCalls": 83,
      "triangles": 39747,
      "picks": 0,
-     "frameMedian": 5.899999976158142,
-     "frameP95": 7.5999999940395355
+     "frameMedian": 3.4000000059604645,
+     "frameP95": 13.300000011920929
     },
     {
      "scenario": "playback",
      "drawCalls": 112,
      "triangles": 45363,
      "picks": 0,
-     "frameMedian": 7.100000023841858,
-     "frameP95": 9.100000023841858
+     "frameMedian": 4,
+     "frameP95": 4.5999999940395355
     },
     {
      "scenario": "walk",
      "drawCalls": 78,
      "triangles": 37577,
      "picks": 0,
-     "frameMedian": 8.299999982118607,
-     "frameP95": 10.099999994039536
+     "frameMedian": 5.199999988079071,
+     "frameP95": 5.5999999940395355
     },
     {
      "scenario": "pick",
      "drawCalls": 94,
      "triangles": 44751,
      "picks": 136,
-     "frameMedian": 6.300000011920929,
-     "frameP95": 8.400000005960464
+     "frameMedian": 4.5999999940395355,
+     "frameP95": 6
     },
     {
      "scenario": "everything",
      "drawCalls": 126,
      "triangles": 58875,
      "picks": 60,
-     "frameMedian": 6.9000000059604645,
-     "frameP95": 9.199999988079071
+     "frameMedian": 4.300000011920929,
+     "frameP95": 14.099999994039536
     }
    ]
   },
@@ -424,13 +424,13 @@
    "load": {
     "files": 10,
     "bytes": 1932,
-    "decodeMs": 0.09999999403953552,
-    "layoutMs": 0.10000002384185791,
-    "expandMs": 0.09999999403953552,
-    "totalMs": 73.19999998807907,
+    "decodeMs": 0,
+    "layoutMs": 0.09999999403953552,
+    "expandMs": 0,
+    "totalMs": 22.099999994039536,
     "longestTaskMs": 0,
     "textureBytes": 8192,
-    "heapMb": 10.168401718139648
+    "heapMb": 10.454130172729492
    },
    "samples": [
     {
@@ -438,40 +438,40 @@
      "drawCalls": 24,
      "triangles": 4035,
      "picks": 0,
-     "frameMedian": 5.699999988079071,
-     "frameP95": 7.4000000059604645
+     "frameMedian": 3.7999999821186066,
+     "frameP95": 4.0999999940395355
     },
     {
      "scenario": "playback",
      "drawCalls": 25,
      "triangles": 3915,
      "picks": 0,
-     "frameMedian": 6.5,
-     "frameP95": 8.400000005960464
+     "frameMedian": 4.9000000059604645,
+     "frameP95": 7.5
     },
     {
      "scenario": "walk",
      "drawCalls": 23,
      "triangles": 3911,
      "picks": 0,
-     "frameMedian": 7.5,
-     "frameP95": 9.699999988079071
+     "frameMedian": 6.5999999940395355,
+     "frameP95": 10.400000005960464
     },
     {
      "scenario": "pick",
      "drawCalls": 25,
      "triangles": 4635,
      "picks": 112,
-     "frameMedian": 5.699999988079071,
-     "frameP95": 7.199999988079071
+     "frameMedian": 4.100000023841858,
+     "frameP95": 4.600000023841858
     },
     {
      "scenario": "everything",
      "drawCalls": 29,
      "triangles": 5315,
      "picks": 64,
-     "frameMedian": 6.5,
-     "frameP95": 8.599999994039536
+     "frameMedian": 4.100000023841858,
+     "frameP95": 4.5
     }
    ]
   },
@@ -481,13 +481,13 @@
    "load": {
     "files": 862,
     "bytes": 306952,
-    "decodeMs": 2,
-    "layoutMs": 1.5,
-    "expandMs": 8.800000011920929,
-    "totalMs": 103.5,
+    "decodeMs": 0.800000011920929,
+    "layoutMs": 0.19999998807907104,
+    "expandMs": 2.4000000059604645,
+    "totalMs": 42.69999998807907,
     "longestTaskMs": 0,
     "textureBytes": 416160,
-    "heapMb": 9.98214054107666
+    "heapMb": 9.847580909729004
    },
    "samples": [
     {
@@ -495,40 +495,40 @@
      "drawCalls": 133,
      "triangles": 89093,
      "picks": 0,
-     "frameMedian": 8.900000005960464,
-     "frameP95": 11.400000005960464
+     "frameMedian": 5.799999982118607,
+     "frameP95": 8
     },
     {
      "scenario": "playback",
      "drawCalls": 187,
      "triangles": 117005,
      "picks": 0,
-     "frameMedian": 8.099999994039536,
-     "frameP95": 10.599999994039536
+     "frameMedian": 5.699999988079071,
+     "frameP95": 6.5
     },
     {
      "scenario": "walk",
      "drawCalls": 76,
      "triangles": 50165,
      "picks": 2,
-     "frameMedian": 8,
-     "frameP95": 10
+     "frameMedian": 6.5,
+     "frameP95": 7.800000011920929
     },
     {
      "scenario": "pick",
      "drawCalls": 147,
      "triangles": 96893,
      "picks": 188,
-     "frameMedian": 7.800000011920929,
-     "frameP95": 9.800000011920929
+     "frameMedian": 6.699999988079071,
+     "frameP95": 16.599999994039536
     },
     {
      "scenario": "everything",
      "drawCalls": 203,
      "triangles": 134773,
      "picks": 76,
-     "frameMedian": 8.199999988079071,
-     "frameP95": 10.799999982118607
+     "frameMedian": 8.599999994039536,
+     "frameP95": 10.200000017881393
     }
    ]
   }
@@ -548,28 +548,28 @@
      "scenario": "playback",
      "frames": 241,
      "intervalMedian": 16.69999999999891,
-     "intervalP95": 16.799999999999272,
+     "intervalP95": 16.700000000000728,
      "late": 0
     },
     {
      "scenario": "walk",
      "frames": 241,
-     "intervalMedian": 16.69999999999891,
-     "intervalP95": 16.700000000000728,
+     "intervalMedian": 16.69999999999709,
+     "intervalP95": 16.799999999999272,
      "late": 0
     },
     {
      "scenario": "pick",
      "frames": 241,
-     "intervalMedian": 16.69999999999709,
-     "intervalP95": 16.700000000000728,
+     "intervalMedian": 16.700000000000728,
+     "intervalP95": 16.799999999999272,
      "late": 0
     },
     {
      "scenario": "everything",
      "frames": 241,
-     "intervalMedian": 16.700000000000728,
-     "intervalP95": 16.700000000004366,
+     "intervalMedian": 16.69999999999709,
+     "intervalP95": 16.799999999999272,
      "late": 0
     }
    ]
@@ -579,23 +579,23 @@
    "samples": [
     {
      "scenario": "orbit",
-     "frames": 237,
+     "frames": 241,
      "intervalMedian": 16.69999999999709,
      "intervalP95": 16.700000000004366,
-     "late": 1
+     "late": 0
     },
     {
      "scenario": "playback",
      "frames": 241,
      "intervalMedian": 16.69999999999709,
-     "intervalP95": 16.799999999995634,
+     "intervalP95": 16.700000000004366,
      "late": 0
     },
     {
      "scenario": "walk",
      "frames": 241,
      "intervalMedian": 16.69999999999709,
-     "intervalP95": 16.799999999995634,
+     "intervalP95": 16.700000000004366,
      "late": 0
     },
     {
@@ -607,10 +607,10 @@
     },
     {
      "scenario": "everything",
-     "frames": 241,
+     "frames": 240,
      "intervalMedian": 16.69999999999709,
-     "intervalP95": 16.799999999995634,
-     "late": 0
+     "intervalP95": 16.80000000000291,
+     "late": 1
     }
    ]
   }
