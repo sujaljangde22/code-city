@@ -1,0 +1,436 @@
+{
+ "repos": [
+  {
+   "name": "borgbackup/borg",
+   "language": "Python",
+   "split": "test",
+   "head": "16a9a2536b797b006bd49a97b34284f58ee7522f",
+   "root": "7d6aa3763d4b144488bc7835fcc7d47fd928d53e",
+   "clone_mb": 48,
+   "fixes_before_test": 139,
+   "candidates_before_test": 90
+  },
+  {
+   "name": "locustio/locust",
+   "language": "Python",
+   "split": "test",
+   "head": "95cad0ba06979bcaacdcfd595d3bcc7c0567b601",
+   "root": "7cfe62cee36dee34fe4d23aed5bdd00c4f42b3d0",
+   "clone_mb": 40,
+   "fixes_before_test": 101,
+   "candidates_before_test": 189
+  },
+  {
+   "name": "yt-dlp/yt-dlp",
+   "language": "Python",
+   "split": "test",
+   "head": "525b8ebc637f3b8c85172755d6a606bd741b4080",
+   "root": "4fa74b5252a23c2890ddee52b8ee5811b5bb2987",
+   "clone_mb": 68,
+   "fixes_before_test": 505,
+   "candidates_before_test": 1133
+  },
+  {
+   "name": "dask/dask",
+   "language": "Python",
+   "split": "test",
+   "head": "b1e40047e49b0153ed2273a0614e5d418879ed50",
+   "root": "05488db498c1561d266c7b676b8a89021c03a9e7",
+   "clone_mb": 118,
+   "fixes_before_test": 244,
+   "candidates_before_test": 186
+  },
+  {
+   "name": "aio-libs/aiohttp",
+   "language": "Python",
+   "split": "train",
+   "head": "74895a473efbfb78a51252b034edb398bd242f8c",
+   "root": "f382b5ffc445e45a110734f5396728da7914aeb6",
+   "clone_mb": 49,
+   "fixes_before_test": 363,
+   "candidates_before_test": 83
+  },
+  {
+   "name": "sqlalchemy/sqlalchemy",
+   "language": "Python",
+   "split": "train",
+   "head": "ee6b3f96209770b7f491e0d87604255829d666c9",
+   "root": "ec052c6a1f1fb0236bd367c510d82f076cb67bc9",
+   "clone_mb": 112,
+   "fixes_before_test": 186,
+   "candidates_before_test": 296
+  },
+  {
+   "name": "pylint-dev/pylint",
+   "language": "Python",
+   "split": "train",
+   "head": "b4010978a29dc680d275039a3d92403b2d94de13",
+   "root": "1edf5101afba0965cb814c548afc22bc3cecb205",
+   "clone_mb": 44,
+   "fixes_before_test": 153,
+   "candidates_before_test": 1079
+  },
+  {
+   "name": "pytest-dev/pytest",
+   "language": "Python",
+   "split": "train",
+   "head": "f79d2749669abdb531bee8c696a430bdf42ddde8",
+   "root": "5992a8ef21424d7571305a8d7e2a3431ee7e1e23",
+   "clone_mb": 45,
+   "fixes_before_test": 140,
+   "candidates_before_test": 88
+  },
+  {
+   "name": "conan-io/conan",
+   "language": "Python",
+   "split": "train",
+   "head": "ca4b304013c3a8a173a6c38b25fcaa13bd27768b",
+   "root": "1963c7207f243c1b0bf9ff3e7fa99594ef03a727",
+   "clone_mb": 40,
+   "fixes_before_test": 283,
+   "candidates_before_test": 354
+  },
+  {
+   "name": "mesonbuild/meson",
+   "language": "Python",
+   "split": "train",
+   "head": "bc776db55b8ed81bf1caf7f2a4acf8a6fedf1c11",
+   "root": "a428c953ffd017933c7540927ecc6c1ee83f1a8d",
+   "clone_mb": 54,
+   "fixes_before_test": 325,
+   "candidates_before_test": 521
+  },
+  {
+   "name": "scikit-learn/scikit-learn",
+   "language": "Python",
+   "split": "train",
+   "head": "50481bbcb2556b040d1470ab90b8b99f38c43b93",
+   "root": "92fbeab6ad94b6683377e26e8af7dd1cb86d615e",
+   "clone_mb": 192,
+   "fixes_before_test": 255,
+   "candidates_before_test": 683
+  },
+  {
+   "name": "python/mypy",
+   "language": "Python",
+   "split": "train",
+   "head": "224e88cf7fc95ca0c33cee5ea4c117c5b2a53752",
+   "root": "6f0826a9c169c4f05bb8938347ac0416f8154d91",
+   "clone_mb": 92,
+   "fixes_before_test": 377,
+   "candidates_before_test": 1166
+  },
+  {
+   "name": "nodejs/undici",
+   "language": "JavaScript",
+   "split": "test",
+   "head": "b4bb79874b7f76de92a4df1e61b480da5aa087ab",
+   "root": "85e89076227648886cffa1d3558758a09b8b7925",
+   "clone_mb": 21,
+   "fixes_before_test": 240,
+   "candidates_before_test": 199
+  },
+  {
+   "name": "eslint/eslint",
+   "language": "JavaScript",
+   "split": "test",
+   "head": "ba07225babaf4d73ec03047cef31279243411c90",
+   "root": "a658d7b0e7d915750f18d666823d54ef2129a9af",
+   "clone_mb": 59,
+   "fixes_before_test": 139,
+   "candidates_before_test": 478
+  },
+  {
+   "name": "sveltejs/svelte",
+   "language": "JavaScript",
+   "split": "test",
+   "head": "2185d00b751f361ddbd42311bad75888785100e1",
+   "root": "fc7e6e6827c3e9f2a29ec1c6ec957bab9f195841",
+   "clone_mb": 133,
+   "fixes_before_test": 1217,
+   "candidates_before_test": 416
+  },
+  {
+   "name": "npm/cli",
+   "language": "JavaScript",
+   "split": "train",
+   "head": "7acc37758c66bd6c7fb04d80e21b61c2e886a71a",
+   "root": "4626dfa73b7847e9c42c1f799935f8242794d020",
+   "clone_mb": 180,
+   "fixes_before_test": 231,
+   "candidates_before_test": 254
+  },
+  {
+   "name": "meteor/meteor",
+   "language": "JavaScript",
+   "split": "train",
+   "head": "e7fe0ba5eb0e289dce16a16173cc13120c6779a5",
+   "root": "d69c2d1f198ab08a26a2b3bad07ccfa6f31d37da",
+   "clone_mb": 166,
+   "fixes_before_test": 226,
+   "candidates_before_test": 1007
+  },
+  {
+   "name": "louislam/uptime-kuma",
+   "language": "JavaScript",
+   "split": "train",
+   "head": "392ed9809c179e969df7d689337695e9187dae2f",
+   "root": "d9cd2c3d3525d07a00ad41d6b6a800174677ce08",
+   "clone_mb": 41,
+   "fixes_before_test": 190,
+   "candidates_before_test": 231
+  },
+  {
+   "name": "jitsi/jitsi-meet",
+   "language": "JavaScript",
+   "split": "train",
+   "head": "207fc2bd2df506da393377014cc6ee505bb3e8f6",
+   "root": "bfd9f2f99cdc6076d0508634367268356e069da1",
+   "clone_mb": 385,
+   "fixes_before_test": 625,
+   "candidates_before_test": 1831
+  },
+  {
+   "name": "Automattic/mongoose",
+   "language": "JavaScript",
+   "split": "train",
+   "head": "9f2da42c3cdda2562c5c6c86a754348a55064177",
+   "root": "f3f6d1b0e81c8392f1e23ac08e431d4794d86847",
+   "clone_mb": 173,
+   "fixes_before_test": 340,
+   "candidates_before_test": 370
+  },
+  {
+   "name": "payloadcms/payload",
+   "language": "TypeScript",
+   "split": "test",
+   "head": "c3bb921197a77055b2870b1f63206c935adb3893",
+   "root": "7082cb7e424c1972d81424c403f45a59162ae300",
+   "clone_mb": 267,
+   "fixes_before_test": 1997,
+   "candidates_before_test": 3750
+  },
+  {
+   "name": "reduxjs/redux-toolkit",
+   "language": "TypeScript",
+   "split": "test",
+   "head": "e688790c508d40c8c4699787034440dec5b9a149",
+   "root": "c33fec9a6285dc6849857ea24edb133920e7007b",
+   "clone_mb": 45,
+   "fixes_before_test": 101,
+   "candidates_before_test": 554
+  },
+  {
+   "name": "TanStack/query",
+   "language": "TypeScript",
+   "split": "test",
+   "head": "40991b1632e48d50b43c0016fdf4253bd78bc62e",
+   "root": "08f61bd524c9c2a1544d39e6fbe33ff17fabac7d",
+   "clone_mb": 152,
+   "fixes_before_test": 318,
+   "candidates_before_test": 689
+  },
+  {
+   "name": "typescript-eslint/typescript-eslint",
+   "language": "TypeScript",
+   "split": "train",
+   "head": "549d790e92b69790a255d48b6cde889d9d0ee9de",
+   "root": "63953d0c2552b4f40f194b02b3bec5e4aeb65f6b",
+   "clone_mb": 88,
+   "fixes_before_test": 403,
+   "candidates_before_test": 1786
+  },
+  {
+   "name": "drizzle-team/drizzle-orm",
+   "language": "TypeScript",
+   "split": "train",
+   "head": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+   "root": "2fd57381829af3e78ce1ff24fb7cc07e944a3379",
+   "clone_mb": 71,
+   "fixes_before_test": 179,
+   "candidates_before_test": 699
+  },
+  {
+   "name": "remix-run/react-router",
+   "language": "TypeScript",
+   "split": "train",
+   "head": "be57755bccfb62233f3dbf456317a30ceadbe2b0",
+   "root": "987de78deb9687f15133188f2e8e51ffd653794d",
+   "clone_mb": 52,
+   "fixes_before_test": 515,
+   "candidates_before_test": 397
+  },
+  {
+   "name": "excalidraw/excalidraw",
+   "language": "TypeScript",
+   "split": "train",
+   "head": "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c",
+   "root": "ec23829fce40fdc0897c966405d265c3e9883f72",
+   "clone_mb": 114,
+   "fixes_before_test": 296,
+   "candidates_before_test": 462
+  },
+  {
+   "name": "trpc/trpc",
+   "language": "TypeScript",
+   "split": "train",
+   "head": "cc244082da130563811707d8d3bd0bbfef1c99dd",
+   "root": "1ca033cdfc8fc4b503a055f1075c1a3903f17d54",
+   "clone_mb": 125,
+   "fixes_before_test": 149,
+   "candidates_before_test": 558
+  },
+  {
+   "name": "vitejs/vite",
+   "language": "TypeScript",
+   "split": "train",
+   "head": "46e06b19a2c4052e51b7a40f60644c0a1e2eccda",
+   "root": "820c2cfbefd376b7be2d0ba5ad1fd39d3e45347e",
+   "clone_mb": 78,
+   "fixes_before_test": 635,
+   "candidates_before_test": 1008
+  },
+  {
+   "name": "outline/outline",
+   "language": "TypeScript",
+   "split": "train",
+   "head": "7badfa92547af9613b1f1638113d70a0e9062b8e",
+   "root": "af30485e9f19433e4cfc8d18ba60989f4283a822",
+   "clone_mb": 351,
+   "fixes_before_test": 1113,
+   "candidates_before_test": 1723
+  },
+  {
+   "name": "vuejs/core",
+   "language": "-",
+   "split": "preloaded",
+   "head": "82ff518935300ae62411c7c9e89ebb648ee3b61f",
+   "root": "3401f6b460196ce254a73df05ce571802b365054",
+   "clone_mb": 56,
+   "fixes_before_test": 546,
+   "candidates_before_test": 306
+  },
+  {
+   "name": "django/django",
+   "language": "-",
+   "split": "preloaded",
+   "head": "bb4be85f88aa6535bcebf2cf2f7ea5661d8b45b5",
+   "root": "d6ded0e91bcdd2a8f7a221f6a5552a33fe545359",
+   "clone_mb": 244,
+   "fixes_before_test": 422,
+   "candidates_before_test": 900
+  }
+ ],
+ "rejected": [
+  {
+   "name": "python-poetry/poetry",
+   "language": "Python",
+   "reason": "90 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "certbot/certbot",
+   "language": "Python",
+   "reason": "35 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "networkx/networkx",
+   "language": "Python",
+   "reason": "68 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "sphinx-doc/sphinx",
+   "language": "Python",
+   "reason": "1.2% of mainline dates are out of order by over 30 days"
+  },
+  {
+   "name": "qutebrowser/qutebrowser",
+   "language": "Python",
+   "reason": "62 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "celery/celery",
+   "language": "Python",
+   "reason": "55 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "mitmproxy/mitmproxy",
+   "language": "Python",
+   "reason": "87 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "pydantic/pydantic",
+   "language": "Python",
+   "reason": "clone passed 400 MB"
+  },
+  {
+   "name": "scrapy/scrapy",
+   "language": "Python",
+   "reason": "17.6% of mainline dates are out of order by over 30 days"
+  },
+  {
+   "name": "axios/axios",
+   "language": "JavaScript",
+   "reason": "70 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "chartjs/Chart.js",
+   "language": "JavaScript",
+   "reason": "33 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "videojs/video.js",
+   "language": "JavaScript",
+   "reason": "no history before the first test cutoff"
+  },
+  {
+   "name": "TryGhost/Ghost",
+   "language": "JavaScript",
+   "reason": "clone passed 400 MB"
+  },
+  {
+   "name": "webpack/webpack",
+   "language": "JavaScript",
+   "reason": "clone passed 400 MB"
+  },
+  {
+   "name": "prisma/prisma",
+   "language": "TypeScript",
+   "reason": "no history before the first test cutoff"
+  },
+  {
+   "name": "nestjs/nest",
+   "language": "TypeScript",
+   "reason": "clone passed 400 MB"
+  },
+  {
+   "name": "jestjs/jest",
+   "language": "TypeScript",
+   "reason": "83 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "apollographql/apollo-client",
+   "language": "TypeScript",
+   "reason": "89 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "pallets/flask",
+   "language": "-",
+   "reason": "6 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "psf/requests",
+   "language": "-",
+   "reason": "4 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "expressjs/express",
+   "language": "-",
+   "reason": "10 fix commits in the 24 months before the first test cutoff"
+  },
+  {
+   "name": "sujaljangde22/one-more-loop",
+   "language": "-",
+   "reason": "no history before the first test cutoff"
+  }
+ ]
+}

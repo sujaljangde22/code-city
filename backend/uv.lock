@@ -170,7 +170,7 @@ dev = [
 ml = [
     { name = "matplotlib", specifier = ">=3.10" },
     { name = "pandas", specifier = ">=2.3" },
-    { name = "scikit-learn", specifier = ">=1.7" },
+    { name = "scikit-learn", specifier = ">=1.10" },
 ]
 
 [[package]]
