@@ -426,9 +426,9 @@ export class App {
 
   #offline(repo: RepoRef): void {
     const why = this.live
-      ? 'new repos cannot be analysed right now, because the analysis server is not answering'
-      : 'this copy of Code City has no analysis server';
-    const text = `${repo.owner}/${repo.name} is not among the cities stored here, and ${why}.`;
+      ? 'is not among the cities stored here, and new repos cannot be analysed right now, because the analysis server is not answering'
+      : 'is not one of the cities in this demo';
+    const text = `${repo.owner}/${repo.name} ${why}.`;
     if (this.screen.peek().kind === 'landing') this.inputError.value = text;
     else this.#fail(repo, 'network', new Error(text), () => void this.#analyse(repo));
   }

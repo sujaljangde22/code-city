@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, createApi } from '../../src/net/api';
 import { findCity, listCities, loadCatalog } from '../../src/net/catalog';
@@ -83,6 +84,15 @@ describe('api', () => {
     await api.createJob({ owner: 'a', name: 'b' });
     expect(JSON.parse(calls[0][1].body as string)).toEqual({ url: 'https://github.com/a/b' });
     expect(await api.city({ owner: 'a', name: 'b' })).toBeNull();
+  });
+
+  it('unpacks city files that are stored compressed, and leaves others as they are', async () => {
+    const city = new TextEncoder().encode('CCTY and the rest');
+    const get = (file: Uint8Array<ArrayBuffer>) => createApi(() => Promise.resolve(new Response(file))).binary('/cities/a__b.bin');
+    const packed = new Uint8Array(gzipSync(city));
+    expect(new Uint8Array(await get(packed))).toEqual(city);
+    expect(new Uint8Array(await get(city))).toEqual(city);
+    await expect(get(packed.slice(0, 12))).rejects.toMatchObject({ code: 'bad_response' });
   });
 });
 

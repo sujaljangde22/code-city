@@ -16,16 +16,20 @@ npm ci
 VITE_STATIC=true VITE_SITE_URL=https://city.example.org/ npm run build
 ```
 
-`web/dist` is the site. `VITE_STATIC` makes the page say that it has no analysis server, and it never asks for
-one. `VITE_SITE_URL` is only for link previews, which need an absolute address.
+`web/dist` is the site. `VITE_STATIC` makes the page say that it is a demo, and it never asks for a server. It also
+stores the cities compressed, because many hosts send `.bin` files as they are; the page unpacks them.
+`VITE_SITE_URL` is only for link previews, which need an absolute address.
 
 What the host has to do is written down in [`deploy/static/nginx.conf`](../deploy/static/nginx.conf), which also
 works as it is:
 
 - **Cache** `/assets/` for good, because the names contain a hash. Browsers must ask again for everything else.
-- **Compress** `/cities/*.bin`. They are `application/octet-stream`, which many hosts do not compress.
+- **Compress** scripts, styles and JSON.
 - **Send the security headers** from [`docker/web/page-headers.conf`](../docker/web/page-headers.conf).
 - **No fallback to `index.html`** is needed. All state is behind the `#` in the address.
+
+For Vercel, [`vercel.json`](../vercel.json) says all of this, the build included: import the repository and change no
+setting. Every push to `main` then updates the site; other branches are not published.
 
 For Netlify and Cloudflare Pages, copy [`deploy/static/_headers`](../deploy/static/_headers) into `web/dist` before
 the upload.
@@ -166,7 +170,8 @@ repository and `CODECITY_SITE=localhost`, for which Caddy makes its own certific
 nothing (2 min 41 s including downloads), the limits per visitor with two addresses and forged headers, three
 real repositories, the firewall rules, an update with a job running, backup, a damaged and a good restore, and
 going back across a migration. Later the same day the finished version was started once more on Docker Desktop,
-with a backup and a restore. The static build was tested on `deploy/static/nginx.conf`.
+with a backup and a restore. The static build was tested on `deploy/static/nginx.conf`,
+and once more from a clean copy with the commands of `vercel.json`, on a small local server that follows its rules.
 
-Not tried: a real certificate, a server at a provider, an x86-64 machine, starting the rules at boot, `_headers` on
-Netlify or Cloudflare Pages.
+Not tried: a real certificate, a server at a provider, an x86-64 machine, starting the rules at boot, Vercel
+itself, `_headers` on Netlify or Cloudflare Pages.

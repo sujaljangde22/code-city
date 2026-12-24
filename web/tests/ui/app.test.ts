@@ -144,7 +144,7 @@ describe('App', () => {
     const cities = vi.fn(() => Promise.resolve([]));
     const { app } = await start({ live: false, api: { cities } });
     await app.submit('new/repo');
-    expect(app.inputError.value).toMatch(/has no analysis server/);
+    expect(app.inputError.value).toMatch(/not one of the cities in this demo/);
     expect(cities).not.toHaveBeenCalled();
   });
 

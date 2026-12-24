@@ -137,7 +137,7 @@ function createLanding(app: App): HTMLElement {
             ? ' has not been built here yet. Build it now and this link opens where it was made.'
             : app.live
               ? ' is not among the cities stored here, and the server that builds new ones is not answering. Try the link again later.'
-              : ' is not among the cities stored here, and this copy of Code City has no server to build it.',
+              : ' is not one of the cities in this demo.',
         ),
       );
     } else replaceChildren(note, value && h('p', {}, value.text));
@@ -152,7 +152,7 @@ function createLanding(app: App): HTMLElement {
     setText(more, `Show all ${cities.length} cities`);
     directory.hidden = cities.length === 0;
     offline.hidden = catalog === null || catalog.online;
-    setText(offline, offlineText(app.live, cities.length > 0));
+    replaceChildren(offline, ...offlineText(app.live, cities.length > 0));
   });
 
   return h(
@@ -171,10 +171,13 @@ function createLanding(app: App): HTMLElement {
   );
 }
 
-function offlineText(live: boolean, stored: boolean): string {
-  if (!live) return 'New repos cannot be analysed here, because this copy of Code City has no analysis server. The cities below are complete.';
-  if (!stored) return 'The analysis server is not answering and no city is stored here. Try again later.';
-  return 'New repos cannot be analysed right now, because the analysis server is not answering. The cities below are complete.';
+function offlineText(live: boolean, stored: boolean): (Node | string)[] {
+  if (!live) {
+    const own = h('a', { href: `${SOURCE}#run-it`, target: '_blank', rel: 'noopener' }, 'Run it yourself');
+    return ['New repos cannot be analysed in this demo. ', own, ' to build one.'];
+  }
+  if (!stored) return ['The analysis server is not answering and no city is stored here. Try again later.'];
+  return ['New repos cannot be analysed right now, because the analysis server is not answering. The cities below are complete.'];
 }
 
 function cityCard(city: CitySummary): HTMLElement {

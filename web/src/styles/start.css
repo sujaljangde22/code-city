@@ -156,6 +156,11 @@ body[data-screen='building'] .masthead > * {
   color: var(--text-2);
 }
 
+.start__offline a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
 .shelf {
   padding-bottom: 34px;
 }

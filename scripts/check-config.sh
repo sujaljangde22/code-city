@@ -34,8 +34,12 @@ docker run --rm --network none --env CODECITY_SITE=city.example.org \
     --volume "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
     caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile > /dev/null 2>&1
 
-echo "the static example sends the same headers as the server"
+echo "the static hosts send the same headers as the server"
 want=$(sed -n 's/^add_header \([A-Za-z-]*\) "\(.*\)" always;$/\1: \2/p' docker/web/page-headers.conf)
 have=$(sed -n '/^\/\*$/,/^$/s/^  \([A-Za-z-]*: .*\)$/\1/p' deploy/static/_headers | grep -v '^Cache-Control')
+[ "$want" = "$have" ]
+have=$(node -e '
+    const { headers } = JSON.parse(require("node:fs").readFileSync("vercel.json", "utf8"));
+    for (const { key, value } of headers.find(({ source }) => source === "/(.*)").headers) console.log(`${key}: ${value}`);')
 [ "$want" = "$have" ]
 echo "ok"

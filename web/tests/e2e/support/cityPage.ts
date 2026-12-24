@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { decodeCity } from '../../../src/data/decode';
 import { layoutCity } from '../../../src/layout/treemap';
@@ -8,6 +9,9 @@ const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', y
 
 /** A finished city as the page received it, and what a second reader finds in it. */
 export interface Download { url: string; file: Buffer; facts: CityFacts }
+
+/** The static build stores its cities compressed. */
+const unpack = (file: Buffer): Buffer => (file[0] === 0x1f && file[1] === 0x8b ? gunzipSync(file) : file);
 
 /** The page as a visitor meets it. The only place that knows how to find things on it. */
 export class CityPage {
@@ -53,7 +57,7 @@ export class CityPage {
     const repo = await this.page.locator('h1').filter({ visible: true }).innerText();
     // The start page may have loaded it already, as its backdrop.
     for (const { url, body } of this.#downloads.toReversed()) {
-      const file = await body;
+      const file = unpack(await body);
       const facts = readCity(file);
       if (facts.repo === repo) return { url, file, facts };
     }

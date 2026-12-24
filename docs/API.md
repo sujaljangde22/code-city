@@ -47,6 +47,6 @@ A comment line (`: ping`) is sent every 15 s.
 
 ## Static mode
 Without a backend the web app reads `/cities/index.json` (`{"cities": [CitySummary]}`) and
-`/cities/<owner>__<name>.bin` (raw CCTY). The preloaded cities are served this way in every mode.
+`/cities/<owner>__<name>.bin` (raw CCTY; gzipped in a `VITE_STATIC` build, which the client recognises by its first bytes). The preloaded cities are served this way in every mode.
 Here `CitySummary.url` is `/cities/<owner>__<name>.bin`, and the list is in display order. The files are in the repository;
 `python -m codecity.preload` rebuilds them from the bare clones in `.cache/clones`.

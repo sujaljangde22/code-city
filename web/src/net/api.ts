@@ -68,11 +68,22 @@ export function createApi(fetcher: typeof fetch = (...args) => fetch(...args)): 
         throw error;
       }
     },
-    binary: async (url) => (await request(url, {}, 120_000)).arrayBuffer(),
+    binary: async (url) => unpack(await (await request(url, {}, 120_000)).arrayBuffer()),
     cityUrl: (repo, sha, engine) =>
       `/api/cities/${repo.owner}/${repo.name}/${sha}.bin${engine === undefined ? '' : `?engine=${encodeURIComponent(engine)}`}`,
     eventsUrl: (jobId) => `/api/jobs/${encodeURIComponent(jobId)}/events`,
   };
+}
+
+/** The build for a static host stores its cities compressed, because many hosts send unknown files as they are. */
+async function unpack(file: ArrayBuffer): Promise<ArrayBuffer> {
+  const [first, second] = new Uint8Array(file);
+  if (first !== 0x1f || second !== 0x8b) return file;
+  try {
+    return await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  } catch {
+    throw new ApiError('bad_response', 'The city file is damaged.');
+  }
 }
 
 async function toError(response: Response): Promise<ApiError> {
