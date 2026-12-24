@@ -21,7 +21,7 @@ server = [
 
 [dependency-groups]
 dev = ["pytest>=8.4", "pytest-asyncio>=1.2", "httpx>=0.28", "ruff>=0.14", "mypy>=1.18", "hypothesis>=6.140"]
-ml = ["scikit-learn>=1.7", "pandas>=2.3", "matplotlib>=3.10"]
+ml = ["scikit-learn>=1.10", "pandas>=2.3", "matplotlib>=3.10"]
 
 [project.scripts]
 codecity = "codecity.engine.cli:main"
