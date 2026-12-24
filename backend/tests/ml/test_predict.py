@@ -3,9 +3,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 import numpy as np
-from codecity.engine.facts import file_facts
 from ml_support import RepoBuilder
 
+from codecity.engine.facts import file_facts
 from codecity.engine.git import GitRepo
 from codecity.engine.history import read_history
 from codecity.ml.predict import ShippedPredictor, load_predictor
