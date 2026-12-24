@@ -104,8 +104,8 @@ submitted it is stored nowhere: a job only has the number of recent jobs of the 
   a repository costs its own job the whole time limit, and the worker with it for that long.
 - **Many addresses.** Limits per client do not stop a botnet, nor somebody with many IPv6 /64 networks. The global queue limit protects the server, and
   honest visitors are then refused too.
-- **TLS.** Compose serves plain HTTP on localhost. In public it needs a TLS proxy in front, HSTS, and
-  `CODECITY_TRUSTED_PROXY_HOPS` set to match.
+- **TLS.** `docker compose up` serves plain HTTP, on localhost only. In public, `deploy/` puts Caddy in front for
+  HTTPS and HSTS ([DEPLOY.md](DEPLOY.md)). Behind another proxy, `CODECITY_TRUSTED_PROXY_HOPS` has to match.
 - **Misleading content.** File and author names come from the repository. Control characters and marks that change
   the reading direction are replaced and names are cut at 4096 characters, but markup and lookalike letters stay:
   the page has to insert names as text and never as HTML.

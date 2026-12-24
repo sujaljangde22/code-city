@@ -22,6 +22,7 @@ services:
     volumes:
       - ./docker/secrets.sh:/secrets.sh:ro
       - db-secrets:/secrets/db
+      - migrate-secrets:/secrets/migrate
       - api-secrets:/secrets/api
       - worker-secrets:/secrets/worker
     mem_limit: 32m
@@ -37,7 +38,6 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
       - db-secrets:/run/secrets/codecity:ro
-      - ./docker/db:/docker-entrypoint-initdb.d:ro
     tmpfs:
       - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
       - /var/run/postgresql:size=1m,uid=70,gid=70,mode=0775,noexec,nosuid,nodev
@@ -51,12 +51,28 @@ services:
       secrets: { condition: service_completed_successfully }
     healthcheck:
       # Over TCP: the temporary server of the first start only listens on its socket.
-      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=codecity", "--dbname=codecity"]
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=postgres"]
       interval: 5s
       timeout: 3s
       retries: 12
       start_period: 60s
       start_interval: 1s
+
+  roles:
+    <<: *hardened
+    image: postgres:17-alpine
+    user: "70:70"
+    entrypoint: ["/bin/sh", "/roles.sh"]
+    volumes:
+      - ./docker/db/10-app-role.sh:/roles.sh:ro
+      - db-secrets:/run/secrets/codecity:ro
+    tmpfs:
+      - /tmp:size=1m,mode=1777,noexec,nosuid,nodev # for the shell's here-document
+    networks: [data]
+    mem_limit: 64m
+    pids_limit: 16
+    depends_on:
+      db: { condition: service_healthy }
 
   migrate:
     <<: *hardened
@@ -69,12 +85,26 @@ services:
     environment:
       CODECITY_SECRETS_DIR: /run/secrets/codecity
     volumes:
-      - api-secrets:/run/secrets/codecity:ro
+      - migrate-secrets:/run/secrets/codecity:ro
     networks: [data]
     mem_limit: 128m
     pids_limit: 32
     depends_on:
-      db: { condition: service_healthy }
+      roles: { condition: service_completed_successfully }
+
+  grants:
+    <<: *hardened
+    image: postgres:17-alpine
+    user: "70:70"
+    entrypoint: ["/bin/sh", "-c", 'exec psql --quiet --file=/grants.sql "$$(cat /run/secrets/codecity/codecity_database_url)"']
+    volumes:
+      - ./docker/grants.sql:/grants.sql:ro
+      - migrate-secrets:/run/secrets/codecity:ro
+    networks: [data]
+    mem_limit: 64m
+    pids_limit: 16
+    depends_on:
+      migrate: { condition: service_completed_successfully }
 
   api:
     <<: *hardened
@@ -99,7 +129,7 @@ services:
     pids_limit: 64
     cpus: 1
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      grants: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 10s
@@ -125,6 +155,8 @@ services:
       CODECITY_ANALYSIS_TIMEOUT: ${CODECITY_ANALYSIS_TIMEOUT:-600}
       CODECITY_ANALYSIS_MEMORY_MIB: ${CODECITY_ANALYSIS_MEMORY_MIB:-2048}
       CODECITY_PARSE_WORKERS: ${CODECITY_PARSE_WORKERS:-2}
+      CODECITY_MAX_CITIES_MIB: ${CODECITY_MAX_CITIES_MIB:-4096}
+      CODECITY_MAX_CHUNKS_MIB: ${CODECITY_MAX_CHUNKS_MIB:-1024}
       CODECITY_LOG_LEVEL: ${CODECITY_LOG_LEVEL:-INFO}
     volumes:
       - worker-secrets:/run/secrets/codecity:ro
@@ -133,20 +165,47 @@ services:
       # Clones live in memory: the size is a hard limit and nothing hostile stays on a disk.
       # Must hold a clone of the largest allowed size plus its index.
       - /scratch:size=${CODECITY_SCRATCH_SIZE:-1g},uid=10001,gid=10001,mode=0700,noexec,nosuid,nodev
-    networks: [data, egress]
+    networks: [data, github]
     mem_limit: ${CODECITY_WORKER_MEMORY:-3g}
     memswap_limit: ${CODECITY_WORKER_MEMORY:-3g}
     pids_limit: 128
     cpus: ${CODECITY_WORKER_CPUS:-2}
     stop_grace_period: 30s
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      grants: { condition: service_completed_successfully }
+      gateway: { condition: service_healthy }
     healthcheck:
       test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/pulse) )) -lt 60"]
       interval: 10s
       timeout: 3s
       retries: 3
       start_period: 30s
+      start_interval: 1s
+
+  # The only container with a way to the internet. It passes bytes on and opens none of them.
+  gateway:
+    <<: *hardened
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:${CODECITY_WEB_PORT:-8080}:8080"]
+    volumes:
+      - ./docker/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    tmpfs:
+      - /tmp:size=4m,mode=1777,noexec,nosuid,nodev
+    networks:
+      outside: {}
+      door: {}
+      github: { aliases: [github.com] }
+    mem_limit: 32m
+    pids_limit: 16
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
       start_interval: 1s
 
   web:
@@ -156,17 +215,16 @@ services:
       dockerfile: docker/web.Dockerfile
     image: code-city-web
     restart: unless-stopped
-    ports: ["127.0.0.1:${CODECITY_WEB_PORT:-8080}:8080"]
     tmpfs:
       - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
-    networks: [front, edge]
+    networks: [front, door]
     mem_limit: 128m
     pids_limit: 32
     cpus: 1
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8081/"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -176,11 +234,13 @@ services:
 networks:
   data: { internal: true } # the database, and who may talk to it
   front: { internal: true } # web to api
-  edge: {} # the published port
-  egress: {} # the worker's way to github.com
+  door: { internal: true } # visitors, from the gateway to web
+  github: { internal: true } # the worker's only way out: here the gateway answers to github.com
+  outside: {} # the published port and the internet
 
 volumes:
   db-data:
   db-secrets:
+  migrate-secrets:
   api-secrets:
   worker-secrets:

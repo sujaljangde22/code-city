@@ -7,9 +7,9 @@ const scheduler = {
   requestAnimationFrame: (fn: FrameRequestCallback) => frames.push(fn),
   cancelAnimationFrame: () => void (frames = []),
 };
-/** Runs the clock for a while at 50 frames a second. */
-function run(ms: number): void {
-  for (const end = now + ms; now < end; now += 20) for (const frame of frames.splice(0)) frame(now);
+/** Runs the clock for a while, at 50 frames a second unless told otherwise. */
+function run(ms: number, frameMs = 20): void {
+  for (const end = now + ms; now < end; now += frameMs) for (const frame of frames.splice(0)) frame(now);
 }
 const clock = (last: number, reduced = false): Clock => {
   const made = new Clock(() => reduced, scheduler);
@@ -37,6 +37,27 @@ describe('Clock', () => {
     expect(c.time.value).toBe(4);
     expect(c.playing.value).toBe(false);
     expect(frames).toHaveLength(0);
+  });
+
+  it('takes as long on a slow machine as on a fast one', () => {
+    const c = clock(40);
+    c.play();
+    run(5000, 500);
+    expect(c.time.value).toBeGreaterThan(16);
+  });
+
+  it('resumes where it was after the page was hidden or the computer asleep', () => {
+    const c = clock(40);
+    c.play();
+    run(1000);
+    const before = c.time.value;
+    now += 60_000;
+    c.skipGap();
+    run(40);
+    expect(c.time.value - before).toBeLessThan(0.5);
+    now += 60_000;
+    run(20);
+    expect(c.time.value - before).toBeLessThan(5);
   });
 
   it('comes to rest on a real snapshot when paused', () => {

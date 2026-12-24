@@ -9,6 +9,7 @@
 **/*.pyc
 web/node_modules
 web/dist
+web/tests
 web/test-results
 web/playwright-report
 **/.env*

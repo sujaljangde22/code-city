@@ -7,6 +7,8 @@ const RATE = 4;
 /** A short history still takes this long, or it would be over before it can be seen. */
 const MIN_SECONDS = 8;
 const SETTLE_MS = 180;
+/** Slower frames than this are no frames: the computer was asleep. */
+const LONGEST_FRAME_MS = 1000;
 
 /**
  * Owns the position on the timeline. While playing it is fractional, so buildings grow smoothly;
@@ -84,6 +86,11 @@ export class Clock {
     this.#start();
   }
 
+  /** The page was hidden or shown: resume from here instead of leaping ahead by the time in between. */
+  skipGap(): void {
+    this.#previous = null;
+  }
+
   /** Steps from where the clock is heading, so quick key presses add up. */
   step(delta: number): void {
     this.seek((this.#settle?.to ?? Math.round(this.time.peek())) + delta);
@@ -111,8 +118,7 @@ export class Clock {
   }
 
   #tick = (now: number): void => {
-    // A tab that was hidden resumes where it was instead of leaping ahead.
-    const elapsed = this.#previous === null ? 0 : Math.min(100, Math.max(0, now - this.#previous));
+    const elapsed = this.#previous === null ? 0 : Math.min(LONGEST_FRAME_MS, Math.max(0, now - this.#previous));
     this.#frame = null;
     if (this.#settle) this.#approach(this.#settle, elapsed);
     else if (this.playing.peek()) this.#advance(elapsed);

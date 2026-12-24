@@ -1,0 +1,24 @@
+{
+	admin off
+	# No addresses and no paths in the log, as everywhere else in this project.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+# A public name gets a certificate by itself. "localhost" gets one from Caddy's own authority.
+{$CODECITY_SITE} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:8080 {
+		transport http {
+			# The visitor's address travels in front of the connection, so every visitor needs their own.
+			proxy_protocol v2
+			keepalive off
+		}
+	}
+}

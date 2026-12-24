@@ -8,10 +8,14 @@ store() { # path, value: written beside and renamed, so a file is never half the
     printf '%s' "$2" > "$1.new"
     mv "$1.new" "$1"
 }
+password() { # role: made once, and read back on every later start
+    [ -s "/secrets/db/$1_password" ] || store "/secrets/db/$1_password" "$(random)"
+    cat "/secrets/db/$1_password"
+}
+database_url() { printf 'postgresql://%s:%s@db:5432/codecity' "$1" "$(password "$1")"; }
 
-[ -s /secrets/db/postgres_password ] || store /secrets/db/postgres_password "$(random)"
-[ -s /secrets/db/app_password ] || store /secrets/db/app_password "$(random)"
-url="postgresql://codecity:$(cat /secrets/db/app_password)@db:5432/codecity"
-store /secrets/worker/codecity_database_url "$url"
-store /secrets/api/codecity_database_url "$url"
+password postgres > /dev/null
+store /secrets/migrate/codecity_database_url "$(database_url codecity)"
+store /secrets/api/codecity_database_url "$(database_url codecity_api)"
+store /secrets/worker/codecity_database_url "$(database_url codecity_worker)"
 [ -s /secrets/api/codecity_client_hash_key ] || store /secrets/api/codecity_client_hash_key "$(random)"

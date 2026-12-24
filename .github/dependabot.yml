@@ -1,0 +1,36 @@
+# Once a month, one pull request per kind. Security fixes come at once, whatever the schedule says.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      web: { patterns: ["*"] }
+
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      backend: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directory: /docker
+    schedule: { interval: monthly }
+    groups:
+      images: { patterns: ["*"] }
+    ignore:
+      # These follow a decision, not a release: the long-term version of Node, and the Python that
+      # the lock file and the tests are for.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]

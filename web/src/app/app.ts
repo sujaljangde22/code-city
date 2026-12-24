@@ -116,6 +116,7 @@ export class App {
 
   async start(): Promise<void> {
     window.addEventListener('hashchange', () => void this.#route());
+    document.addEventListener('visibilitychange', () => this.clock.skipGap());
     const link = decodeShare(window.location.hash);
     if (link.ok) this.screen.value = { kind: 'opening', repo: link.state };
     await this.#refreshCatalog();
