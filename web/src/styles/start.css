@@ -1,0 +1,396 @@
+.start {
+  position: fixed;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: min(620px, 100%);
+  padding: 40px 120px 40px 56px;
+  overflow-y: auto;
+  background: linear-gradient(90deg, rgb(7 20 23 / 97%) 0 calc(100% - 110px), rgb(7 20 23 / 0%));
+}
+
+.start > * {
+  width: 100%;
+  margin: auto 0;
+}
+
+.plate--wordmark {
+  font-size: 68px;
+  letter-spacing: -0.005em;
+}
+
+.start__lead {
+  max-width: 34ch;
+  margin-top: 20px;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.start__note {
+  margin-top: 20px;
+  padding-left: 14px;
+  border-left: 3px solid var(--lamp);
+  color: var(--text);
+}
+
+.start__fixes {
+  margin-top: 20px;
+  color: var(--text-2);
+}
+
+.start__fixes li + li {
+  margin-top: 10px;
+}
+
+.entry {
+  margin-top: 28px;
+}
+
+.entry__label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-2);
+}
+
+.entry__row {
+  display: flex;
+  gap: 8px;
+}
+
+.entry__input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--ink-0);
+  font-size: 18px;
+}
+
+.entry__input::placeholder {
+  color: var(--text-3);
+}
+
+.entry__input[aria-invalid] {
+  border-color: var(--fire);
+}
+
+.entry .button {
+  min-height: 48px;
+}
+
+.entry__error {
+  margin-top: 8px;
+  color: #ff9a7a;
+}
+
+.start__directory {
+  margin-top: 32px;
+}
+
+.start__subtitle {
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font: 400 16px/1.4 var(--sans);
+}
+
+.directory li {
+  border-top: 1px solid var(--line);
+}
+
+.directory li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.directory__row {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 6px 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.directory__row .icon {
+  color: var(--lamp);
+}
+
+.directory__row:hover {
+  background: var(--ink-2);
+}
+
+.directory__name {
+  min-width: 0;
+  font: 600 22px/1.15 var(--sign);
+  overflow-wrap: anywhere;
+}
+
+.directory__owner {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.directory__facts {
+  display: flex;
+  gap: 16px;
+  color: var(--text-2);
+  font-size: 15px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.directory__facts span:last-child {
+  min-width: 9ch;
+}
+
+.start__offline {
+  margin-top: 16px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.caption {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 12px;
+  padding: 6px 12px 7px;
+  border-radius: 5px;
+  background: var(--ink-1);
+  font: 500 19px/1.2 var(--sign);
+}
+
+.caption__date {
+  min-width: 11ch;
+  color: var(--text-2);
+  text-align: right;
+}
+
+/* Building */
+
+.build__progress {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.build__percent {
+  min-width: 1.85em;
+  font: 600 52px/1 var(--sign);
+}
+
+.build__bar {
+  flex: 1;
+  height: 8px;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: var(--ink-3);
+}
+
+.build__bar::-webkit-progress-bar {
+  background: var(--ink-3);
+}
+
+.build__bar::-webkit-progress-value {
+  background: var(--lamp);
+}
+
+.build__bar::-moz-progress-bar {
+  background: var(--lamp);
+}
+
+/* The stages as stops on a transit line. */
+.line {
+  margin: 20px 0;
+}
+
+.line__stop {
+  position: relative;
+  padding: 0 0 10px 32px;
+  color: var(--text-3);
+}
+
+.line__stop::before {
+  position: absolute;
+  top: 4px;
+  left: 2px;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--ink-0);
+  content: '';
+}
+
+.line__stop:not(:last-child)::after {
+  position: absolute;
+  top: 12px;
+  bottom: -4px;
+  left: 8px;
+  width: 4px;
+  background: var(--line);
+  content: '';
+}
+
+.line__stop[data-state='passed'] {
+  color: var(--text-2);
+}
+
+.line__stop[data-state='passed']::before {
+  border-color: var(--text-2);
+  background: var(--text-2);
+}
+
+.line__stop[data-state='passed']::after {
+  background: var(--text-2);
+}
+
+.line__stop[data-state='current'] {
+  color: var(--text);
+}
+
+.line__stop[data-state='current']::before {
+  border-color: var(--lamp);
+  box-shadow: 0 0 0 3px var(--ink-0), 0 0 0 5px var(--lamp);
+}
+
+.line__name {
+  display: block;
+}
+
+.line__stop[data-state='current'] .line__name {
+  font-weight: 600;
+}
+
+.line__detail {
+  display: block;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.build__connection {
+  color: var(--lamp-strong);
+}
+
+.build .button {
+  margin-top: 20px;
+}
+
+.build__aside {
+  max-width: 44ch;
+  margin-top: 10px;
+  color: var(--text-3);
+  font-size: 15px;
+}
+
+/* Failure */
+
+.failure__title {
+  font: 600 40px/1.1 var(--sign);
+  overflow-wrap: anywhere;
+}
+
+.failure__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.failure .start__lead {
+  max-width: 42ch;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .start {
+    width: min(570px, 100%);
+    padding: 32px 110px 32px 36px;
+  }
+}
+
+@media (max-height: 820px) {
+  .plate--wordmark {
+    font-size: 54px;
+  }
+
+  .start__directory {
+    margin-top: 22px;
+  }
+
+  .directory__row {
+    min-height: 40px;
+    padding: 3px 4px;
+  }
+
+  .entry {
+    margin-top: 20px;
+  }
+}
+
+@media (max-width: 700px) {
+  .start {
+    top: auto;
+    width: 100%;
+    max-height: 100%;
+    padding: 72px 18px max(18px, env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, rgb(7 20 23 / 97%) 0 calc(100% - 100px), rgb(7 20 23 / 0%));
+  }
+
+  body:not([data-screen='exploring']) #city {
+    transform: translateY(-26%);
+  }
+
+  .plate--wordmark {
+    font-size: 46px;
+  }
+
+  .start__lead {
+    max-width: none;
+    margin-top: 14px;
+    font-size: 18px;
+  }
+
+  .entry {
+    margin-top: 18px;
+  }
+
+  .start__directory {
+    margin-top: 20px;
+  }
+
+  .directory__facts {
+    gap: 10px;
+    font-size: 14px;
+  }
+
+  .directory__facts span:first-child {
+    display: none;
+  }
+
+  .caption {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    font-size: 16px;
+  }
+
+  .failure__title {
+    font-size: 32px;
+  }
+
+  .build__percent {
+    font-size: 40px;
+  }
+
+  .line__stop {
+    padding-bottom: 6px;
+  }
+}

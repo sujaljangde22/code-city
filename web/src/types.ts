@@ -61,6 +61,8 @@ export interface CityViewEvents {
   camera: CameraState;
   flyover: { playing: boolean };
   contextlost: Record<string, never>;
+  /** The scene is drawn again after a lost context. */
+  contextrestored: Record<string, never>;
 }
 
 /** Everything the UI may ask of the renderer. Implemented by `render/CityView.ts`. */
@@ -76,6 +78,8 @@ export interface ICityView {
   setMode(mode: CameraMode): void;
   getCamera(): CameraState;
   setCamera(state: CameraState, options?: { animate?: boolean }): void;
+  /** Frame the whole city: the view `setCity` starts from. */
+  overview(options?: { animate?: boolean }): void;
   setFlyover(playing: boolean): void;
   on<K extends keyof CityViewEvents>(event: K, fn: (e: CityViewEvents[K]) => void): () => void;
   /** Last second of real frames. */
