@@ -13,7 +13,7 @@ export interface CityMeta {
   params: Record<string, number>;
   timingsMs: Record<string, number>;
   warnings: string[];
-  prediction?: { model: string; horizonDays: number; cutoff: number; inTrainingSet: boolean };
+  prediction?: { model: string; horizonDays: number; cutoff: number; inTrainingSet: boolean; withinTestedRange: boolean };
 }
 
 export interface City {
