@@ -57,6 +57,12 @@ describe('CityModel', () => {
     expect([...model.sizeSeries(2)]).toEqual([NaN, 30, 30, NaN]);
   });
 
+  it('counts the files that stand at a date, and never the deleted ones', () => {
+    expect([0, 1, 2, 3].map((s) => model.standing(s))).toEqual([2, 3, 4, 3]);
+    const back = new CityModel(testCity({ times: [0, 1, 2], files: [{ path: 'a.py', sizes: [[0, 9], [1, null], [2, 4]] }] }));
+    expect([0, 1, 2].map((s) => back.standing(s))).toEqual([1, 0, 1]);
+  });
+
   it('accumulates activity only up to the snapshot asked for', () => {
     expect(model.activityUpTo(1, 1)).toEqual({ commits: 1, churn: 100, fixes: 0 });
     expect(model.activityUpTo(1, 3)).toEqual({ commits: 5, churn: 169, fixes: 3 });

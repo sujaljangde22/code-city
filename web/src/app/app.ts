@@ -13,7 +13,7 @@ import { decodeShare, encodeShare, plainLink, type ShareState } from './share';
 import { batch, computed, effect, signal, type ReadonlySignal } from './signal';
 import { preferences, session } from './storage';
 
-export type Panel = 'legend' | 'facts' | 'help' | 'search' | 'menu' | null;
+export type Panel = 'legend' | 'facts' | 'help' | 'how' | 'search' | 'menu' | null;
 
 /** Something the start page has to say above the input. */
 export type LandingNote =
@@ -36,6 +36,8 @@ export interface AppDeps {
 }
 
 const LINK_WRITE_MS = 1000;
+/** Share of its history a city already has when the start page opens: a skyline at first sight, and still some to grow. */
+const BACKDROP_FROM = 0.3;
 /** The most cities the server lists (`_GALLERY_SIZE` in its app.py). A shorter list is complete. */
 const LISTED_AT_MOST = 200;
 /** Files. Drawn by the processor, 364 files ran at about 25 frames a second and 7,429 at about 6. */
@@ -61,10 +63,16 @@ export class App {
   readonly shortcutsEnabled = signal(preferences.get('shortcuts') !== 'off');
   /** Whether the visitor wants to see where to start. */
   readonly guide = signal(preferences.get('guide') !== 'closed');
+  /** What stands at the right: the selected file, else where to start, which speaks of the city as it is now. */
+  readonly side: ReadonlySignal<'file' | 'guide' | null>;
   readonly landingNote = signal<LandingNote | null>(null);
   readonly inputError = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly contextLost = signal(false);
+  /** Panels are solid on a machine that has no time to blur what is behind them. */
+  readonly glass = signal(true);
+  /** CSS pixels of the city's picture that lie under panels. */
+  readonly covered = signal({ left: 0, right: 0 });
   /** A short message about something that just happened. */
   readonly toast = signal<{ text: string } | null>(null);
 
@@ -88,6 +96,13 @@ export class App {
     this.#deps = deps;
     this.clock = new Clock(deps.reducedMotion);
     this.snapshot = computed(() => Math.floor(this.clock.time.value + 1e-6));
+    this.side = computed(() => {
+      const model = this.model.value;
+      if (!model || this.screen.value.kind !== 'exploring') return null;
+      if (this.selected.value !== null) return 'file';
+      const calm = this.mode.value === 'orbit' && !this.flyover.value && !this.clock.playing.value;
+      return this.guide.value && calm && this.snapshot.value === model.lastSnapshot ? 'guide' : null;
+    });
     // A renderer that cannot start is reported by whoever created it.
     deps.view.then((view) => this.#attach(view), () => undefined);
     effect(() => {
@@ -100,6 +115,7 @@ export class App {
   #attach(view: ICityView): void {
     this.#view = view;
     effect(() => view.setTime(this.clock.time.value));
+    effect(() => view.setCovered(this.covered.value));
     view.on('select', ({ file }) => {
       if (this.screen.peek().kind === 'exploring') this.selected.value = file;
     });
@@ -110,6 +126,8 @@ export class App {
     view.on('mode', ({ mode }) => (this.mode.value = mode));
     view.on('flyover', ({ playing }) => (this.flyover.value = playing));
     view.on('camera', () => this.#scheduleLink());
+    this.glass.value = view.glass;
+    view.on('glass', ({ affordable }) => (this.glass.value = affordable));
     view.on('contextlost', () => (this.contextLost.value = true));
     view.on('contextrestored', () => (this.contextLost.value = false));
   }
@@ -231,33 +249,32 @@ export class App {
   }
 
   /**
-   * Behind the start page and the first part of an analysis stands a finished city that grows from its first commit:
-   * the one already in the view, or the first in the catalog.
+   * Behind the start page and the first part of an analysis stands a finished city: the one already in the view, or
+   * the first in the catalog, which then grows to its last commit.
    */
   #showBackdrop(): void {
     if (this.#loaded && this.model.peek()) {
-      this.#animateBackdrop(false);
+      this.#view?.setBackdrop({ animate: true });
       return;
     }
     this.#wantsBackdrop = true;
-    const hero = (this.catalog.peek() ?? EMPTY_CATALOG).cities[0];
-    if (!hero || this.#fetchesBackdrop) return;
+    const first = (this.catalog.peek() ?? EMPTY_CATALOG).cities[0];
+    if (!first || this.#fetchesBackdrop) return;
     this.#fetchesBackdrop = true;
-    this.#load(hero, () => this.#wantsBackdrop)
+    this.#load(first, () => this.#wantsBackdrop)
       .then(
-        (ready) => ready && this.#animateBackdrop(true),
+        (ready) => {
+          if (!ready) return;
+          this.#view?.setBackdrop();
+          // It stands still where motion is unwelcome.
+          if (this.#deps.reducedMotion()) return;
+          this.clock.scrub(this.clock.last * BACKDROP_FROM);
+          this.clock.play();
+        },
         // The page works without its backdrop.
         () => undefined,
       )
       .finally(() => (this.#fetchesBackdrop = false));
-  }
-
-  /** It stands still where motion is unwelcome. */
-  #animateBackdrop(fromStart: boolean): void {
-    if (this.#deps.reducedMotion()) return;
-    if (fromStart) this.clock.scrub(0);
-    if (fromStart) this.clock.play();
-    this.#view?.setFlyover(true);
   }
 
   // Opening a stored city

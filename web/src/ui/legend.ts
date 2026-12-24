@@ -70,7 +70,7 @@ export function createLegend(app: App): HTMLElement {
   const close = h('button', { class: 'icon-button', type: 'button', 'aria-label': 'Close legend', onclick: () => (app.panel.value = null) }, icon('close'));
   const root = h(
     'aside',
-    { class: 'legend', 'aria-label': 'Legend', hidden: true },
+    { class: 'legend glass scrolls', 'aria-label': 'Legend', hidden: true },
     h('header', { class: 'legend__header' }, h('h2', {}, 'Legend'), close),
     h('dl', { class: 'legend__list' }, ...rows.map(({ row }) => row)),
     walls,
@@ -102,5 +102,5 @@ function wallColours(model: CityModel): HTMLElement[] {
   return [...counts]
     .sort((a, b) => b[1] - a[1])
     .slice(0, MAX_WALLS)
-    .map(([lang]) => h('li', {}, h('span', { class: 'legend__wall', style: `background:${FACADES[lang]?.color}` }), languageName(lang)));
+    .map(([lang]) => h('li', {}, h('span', { class: 'legend__wall', style: `background:${FACADES[lang]?.color}` }), h('span', {}, languageName(lang))));
 }

@@ -74,8 +74,17 @@ export class CityPage {
     await expect(this.fileName).toHaveText(path.slice(path.lastIndexOf('/') + 1));
   }
 
-  /** The numbers in the inspector. Dashes, for "does not apply", read as null. */
+  /** Selects by a click on what the camera circles. It is shown in the middle of what the panel at the right leaves free. */
+  async clickMiddle(): Promise<void> {
+    const box = (await this.canvas.boundingBox())!;
+    const side = await this.page.locator('.side').filter({ visible: true }).boundingBox({ timeout: 100 }).catch(() => null);
+    await this.canvas.click({ position: { x: (side && side.width < box.width / 2 ? side.x : box.width) / 2, y: box.height / 2 } });
+  }
+
+  /** The numbers in the inspector, those behind "More numbers" included. Dashes, for "does not apply", read as null. */
   async facts(): Promise<Record<keyof FileFacts, number | null>> {
+    const more = this.inspector.locator('.more--facts');
+    if (await more.isVisible() && (await more.getAttribute('open')) === null) await more.locator('summary').click();
     const read = async (key: string): Promise<number | null> => {
       const text = await this.inspector.locator(`.fact--${key} dd`).innerText();
       return /\d/.test(text) ? Number(text.replace(/\D/g, '')) : null;

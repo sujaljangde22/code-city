@@ -12,14 +12,16 @@ export interface Tier {
   interiors: boolean;
   /** Plain roofs and streets, nothing that moves by itself, and a frame only when something has changed. */
   bare: boolean;
+  /** Panels may blur the city behind them, which the browser does on every frame. */
+  glass: boolean;
 }
 
 export const TIERS: readonly Tier[] = [
-  { name: 'minimal', pixelRatio: 0.5, samples: 0, bloomScale: 0, mirrorScale: 0, shadowSize: 0, interiors: false, bare: true },
-  { name: 'low', pixelRatio: 1, samples: 0, bloomScale: 0.5, mirrorScale: 0, shadowSize: 1024, interiors: false, bare: false },
-  { name: 'medium', pixelRatio: 1, samples: 4, bloomScale: 0.5, mirrorScale: 0.35, shadowSize: 2048, interiors: true, bare: false },
-  { name: 'high', pixelRatio: 1.5, samples: 4, bloomScale: 0.5, mirrorScale: 0.5, shadowSize: 4096, interiors: true, bare: false },
-  { name: 'ultra', pixelRatio: 2, samples: 4, bloomScale: 0.5, mirrorScale: 0.5, shadowSize: 4096, interiors: true, bare: false },
+  { name: 'minimal', pixelRatio: 0.5, samples: 0, bloomScale: 0, mirrorScale: 0, shadowSize: 0, interiors: false, bare: true, glass: false },
+  { name: 'low', pixelRatio: 1, samples: 0, bloomScale: 0.5, mirrorScale: 0, shadowSize: 1024, interiors: false, bare: false, glass: false },
+  { name: 'medium', pixelRatio: 1, samples: 4, bloomScale: 0.5, mirrorScale: 0.35, shadowSize: 2048, interiors: true, bare: false, glass: true },
+  { name: 'high', pixelRatio: 1.5, samples: 4, bloomScale: 0.5, mirrorScale: 0.5, shadowSize: 4096, interiors: true, bare: false, glass: true },
+  { name: 'ultra', pixelRatio: 2, samples: 4, bloomScale: 0.5, mirrorScale: 0.5, shadowSize: 4096, interiors: true, bare: false, glass: true },
 ];
 
 const WINDOW = 45; // frames per decision

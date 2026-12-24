@@ -21,6 +21,7 @@ export class CityModel {
   #couplings: Adjacency | null = null;
   #activity: { edits: Float64Array; fixes: Float64Array } | null = null;
   #ranked: Float32Array | null = null;
+  #standing: Uint32Array | null = null;
 
   constructor(readonly city: City) {
     this.lastSnapshot = Math.max(0, city.snapshotCount - 1);
@@ -131,6 +132,25 @@ export class CityModel {
       series.fill(time.loc[i] === NONE ? NaN : time.loc[i], time.snap[i], until);
     }
     return series;
+  }
+
+  /** How many files exist in the given snapshot. */
+  standing(snapshot: number): number {
+    if (this.#standing) return this.#standing[snapshot];
+    const { time, fileCount, snapshotCount } = this.city;
+    // Arrivals less departures first, then their running total.
+    const change = new Int32Array(snapshotCount + 1);
+    for (let file = 0; file < fileCount; file++) {
+      const [start, end] = range(time, file);
+      for (let i = start; i < end; i++) {
+        if (time.loc[i] === NONE) continue;
+        change[time.snap[i]]++;
+        change[i + 1 < end ? time.snap[i + 1] : snapshotCount]--;
+      }
+    }
+    let now = 0;
+    this.#standing = Uint32Array.from({ length: snapshotCount }, (_, s) => (now += change[s]));
+    return this.#standing[snapshot];
   }
 
   /** Totals from the first commit up to and including `snapshot`. */

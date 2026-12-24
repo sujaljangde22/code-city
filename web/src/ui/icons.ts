@@ -1,6 +1,6 @@
 import { svg } from './dom';
 
-/** Drawn for this app on a 24 unit grid: square ends and even strokes, like wayfinding pictograms. */
+/** Drawn for this app on a 24 unit grid, with round ends and even strokes. */
 const PATHS = {
   search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM15.5 15.5 21 21',
   orbit: 'M9.5 15.5v-11h5v11ZM6.8 10.2C4.5 10.9 3 12.1 3 13.700c0 2.6 4 4.8 9 4.800s9-2.2 9-4.800c0-1.6-1.5-2.8-3.8-3.500M14.5 21.5 11.5 18.500l3-3',
@@ -21,6 +21,7 @@ const PATHS = {
 } as const;
 
 const SOLID = {
+  skyline: 'M2 21V11h5.500v10ZM9.200 21V3h5.500v18ZM16.500 21V8H22v13Z',
   play: 'M7 4.5v15L19.5 12Z',
   pause: 'M6 5h4.2v14H6ZM13.8 5H18v14h-4.2Z',
 } as const;

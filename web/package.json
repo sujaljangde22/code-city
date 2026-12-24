@@ -15,8 +15,7 @@
     "bench": "node bench/run.ts"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

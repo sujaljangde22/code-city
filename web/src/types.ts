@@ -60,6 +60,8 @@ export interface CityViewEvents {
   /** Fired at most ~5 times a second while the camera moves, and once when it stops. */
   camera: CameraState;
   flyover: { playing: boolean };
+  /** The machine can or cannot also blur the city behind the panels. */
+  glass: { affordable: boolean };
   contextlost: Record<string, never>;
   /** The scene is drawn again after a lost context. */
   contextrestored: Record<string, never>;
@@ -69,6 +71,8 @@ export interface CityViewEvents {
 export interface ICityView {
   /** The browser draws on the processor, because there is no graphics card it can use. */
   readonly software: boolean;
+  /** Whether there is time in a frame to blur the city behind the panels. */
+  readonly glass: boolean;
   /** Replace the city. `keepCamera` is for swapping a finished city over its own partial one. */
   setCity(city: City, options?: { keepCamera?: boolean }): Promise<void>;
   /** Raise one district of a partial city. */
@@ -83,6 +87,11 @@ export interface ICityView {
   /** Frame the whole city: the view `setCity` starts from. */
   overview(options?: { animate?: boolean }): void;
   setFlyover(playing: boolean): void;
+  /** A slow, endless shot of the skyline with room above it, for behind the start page. Ends as a flyover does.
+   * Asking again while it runs changes nothing. */
+  setBackdrop(options?: { animate?: boolean }): void;
+  /** CSS pixels at either side that panels cover. What the camera circles is shown in the middle of the rest. */
+  setCovered(covered: { left: number; right: number }): void;
   on<K extends keyof CityViewEvents>(event: K, fn: (e: CityViewEvents[K]) => void): () => void;
   /** Last second of real frames. */
   stats(): { fps: number; frameMs: number; gpuMs: number | null; drawCalls: number; triangles: number };

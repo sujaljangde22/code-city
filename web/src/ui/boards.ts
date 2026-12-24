@@ -6,10 +6,11 @@ import { repoUrl } from '../net/repoUrl';
 import { createBoard } from './dialog';
 import { h, replaceChildren } from './dom';
 import { icon } from './icons';
+import { drawSample, type Sample } from './samples';
 
 /** What was counted, what was left out and how it was done. */
 export function createFacts(app: App): HTMLElement {
-  const body = h('div', { class: 'board__body' });
+  const body = h('div', { class: 'board__body scrolls' });
   effect(() => {
     const model = app.model.value;
     if (model && app.panel.value === 'facts') replaceChildren(body, ...factsContent(model));
@@ -66,6 +67,35 @@ function factsContent(model: CityModel): HTMLElement[] {
 const table = (rows: [string, string][]): HTMLElement =>
   h('dl', { class: 'ledger' }, ...rows.map(([term, value]) => h('div', {}, h('dt', {}, term), h('dd', {}, value))));
 
+const READING: [Sample, string, string][] = [
+  ['footprint', 'Every file is a building', 'It owns one plot for good. The larger the file has ever been, the wider the plot. Folders are districts.'],
+  ['height', 'Lines of code make it tall', 'It rises and shrinks as the file does. A deleted file leaves an empty plot.'],
+  ['windows', 'Commits light its windows', 'They go dark again when a file is left alone.'],
+  ['fire', 'Bug fixes set it on fire', 'The files with the most bug fixes burn, so trouble can be seen from afar.'],
+  ['smoke', 'Smoke is a forecast', 'A small model, tested on repos it had never seen, marks the files that are likely to need a fix soon.'],
+  ['tunnel', 'Tunnels show hidden links', 'They join files that keep changing together although neither imports the other.'],
+];
+
+/** For the start page: what will be on screen, and what is done with a repo to get there. */
+export function createHowItWorks(app: App): HTMLElement {
+  return createBoard(
+    app,
+    'how',
+    'How it works',
+    h(
+      'div',
+      { class: 'board__body scrolls' },
+      h('p', {}, 'Paste the address of a public GitHub repo. Its whole history is read, commit by commit, and becomes a city that you can fly over, walk through and play back in time.'),
+      h(
+        'dl',
+        { class: 'reading' },
+        ...READING.map(([sample, term, meaning]) => h('div', {}, drawSample(sample, 'reading__sample'), h('dt', {}, term), h('dd', {}, meaning))),
+      ),
+      h('p', {}, 'The code of a repo is only read, never run. Authors are shown by name, never by email address.'),
+    ),
+  );
+}
+
 const SHORTCUTS: [string[], string][] = [
   [['/'], 'Find a file'],
   [['Space'], 'Play or pause history'],
@@ -93,7 +123,7 @@ export function createHelp(app: App, canWalk: () => boolean): HTMLElement {
   const keys = (names: string[]): HTMLElement[] => names.map((key) => h('kbd', {}, key));
   const row = (names: string[], what: string): HTMLElement => h('div', {}, h('dt', {}, ...keys(names)), h('dd', {}, what));
   const mouse = (gesture: string, what: string): HTMLElement => h('div', {}, h('dt', {}, gesture), h('dd', {}, what));
-  const body = h('div', { class: 'board__body help' });
+  const body = h('div', { class: 'board__body help scrolls' });
   effect(() => {
     if (app.panel.value !== 'help') return;
     const walking = canWalk();
@@ -115,6 +145,29 @@ export function createHelp(app: App, canWalk: () => boolean): HTMLElement {
             mouse(walking ? 'Click' : 'Tap', 'Select a building, or the ground to deselect'),
             ...(walking ? [row(['W', 'A', 'S', 'D'], 'Walk, in walk mode'), row(['Shift'], 'Hold to run')] : []),
           ),
+          h('h3', {}, 'What you are looking at'),
+          h(
+            'p',
+            {},
+            'Every file the repo has ever had owns one plot, and the plot never moves. The timeline sets the date: buildings rise when files are added, grow and shrink with them, and leave an empty plot when they are deleted.',
+          ),
+          h(
+            'p',
+            { class: 'help__links' },
+            h('button', { class: 'link', type: 'button', onclick: () => (app.panel.value = 'legend') }, 'Open the legend'),
+            h(
+              'button',
+              {
+                class: 'link',
+                type: 'button',
+                onclick: () => {
+                  app.setGuide(true);
+                  app.panel.value = null;
+                },
+              },
+              'Show “Start here” again',
+            ),
+          ),
         ),
         walking &&
           h(
@@ -124,29 +177,6 @@ export function createHelp(app: App, canWalk: () => boolean): HTMLElement {
             h('dl', { class: 'keys' }, ...SHORTCUTS.map(([names, what]) => row(names, what))),
             h('p', { class: 'help__toggle' }, toggle, h('label', { for: 'shortcuts-toggle' }, 'Single-key shortcuts')),
           ),
-      ),
-      h('h3', {}, 'What you are looking at'),
-      h(
-        'p',
-        {},
-        'Every file the repo has ever had owns one plot, and the plot never moves. The timeline sets the date: buildings rise when files are added, grow and shrink with them, and leave an empty plot when they are deleted.',
-      ),
-      h(
-        'p',
-        { class: 'help__links' },
-        h('button', { class: 'link', type: 'button', onclick: () => (app.panel.value = 'legend') }, 'Open the legend'),
-        h(
-          'button',
-          {
-            class: 'link',
-            type: 'button',
-            onclick: () => {
-              app.setGuide(true);
-              app.panel.value = null;
-            },
-          },
-          'Show “Start here” again',
-        ),
       ),
     );
   });

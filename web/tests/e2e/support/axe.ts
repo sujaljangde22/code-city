@@ -15,8 +15,8 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
 
 /**
  * Axe gives no verdict on text that stands on a gradient or on the city itself. For those, the picture behind the
- * text is looked at: the text is made invisible, and its colour is compared with the brightest and the darkest
- * parts of what is left, single sparks aside.
+ * text is looked at: the text is made invisible with its underline, and its colour is compared with the brightest and
+ * the darkest parts of what is left, single sparks aside. An empty field is judged by its placeholder.
  */
 async function lowContrast(page: Page, selectors: string[]): Promise<string[]> {
   if (selectors.length === 0) return [];
@@ -26,15 +26,21 @@ async function lowContrast(page: Page, selectors: string[]): Promise<string[]> {
     if (!element || !box) return [];
     // Text that is scrolled out of its panel has the same colours as the text beside it, which was judged.
     if (!element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return [];
-    const style = getComputedStyle(element);
+    const empty = element instanceof HTMLInputElement && element.value === '';
+    const style = getComputedStyle(element, empty ? '::placeholder' : null);
     const size = Number.parseFloat(style.fontSize);
     const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
     return [{ selector, color: style.color, wanted: large ? 3 : 4.5, x: box.x, y: box.y, width: box.width, height: box.height }];
   }), selectors);
 
-  await page.evaluate((list) => list.forEach(({ selector }) => document.querySelector<HTMLElement>(selector)!.style.setProperty('color', 'transparent', 'important')), texts);
+  const hide = texts.map(({ selector }) => `${selector}, ${selector}::placeholder { color: transparent !important; text-decoration-color: transparent !important }`);
+  await page.evaluate((rules) => {
+    const sheet = new CSSStyleSheet();
+    rules.forEach((rule) => sheet.insertRule(rule));
+    document.adoptedStyleSheets.push(sheet);
+  }, hide);
   const picture = (await page.screenshot({ scale: 'css' })).toString('base64');
-  await page.evaluate((list) => list.forEach(({ selector }) => document.querySelector<HTMLElement>(selector)!.style.removeProperty('color')), texts);
+  await page.evaluate(() => void document.adoptedStyleSheets.pop());
 
   return page.evaluate(async ({ texts, picture }) => {
     const bytes = Uint8Array.from(atob(picture), (c) => c.charCodeAt(0));

@@ -137,7 +137,7 @@ describe('App', () => {
     window.history.replaceState(null, '', '/#1/pallets/flask');
     window.dispatchEvent(new CustomEvent('hashchange'));
     await settle();
-    expect(view.calls).toEqual(['setCity full', 'overview']);
+    expect(view.calls).toEqual(['setCity full', 'backdrop', 'overview']);
   });
 
   it('never asks a server where the site has none', async () => {
@@ -201,7 +201,7 @@ describe('App', () => {
     expect(app.model.value?.city.partial).toBe(true);
     Source.last.send('retry', { attempt: 2 });
     await settle();
-    expect(view.calls).toEqual(['setCity full', 'setCity partial', 'clear', 'setCity full']);
+    expect(view.calls).toEqual(['setCity full', 'backdrop', 'backdrop', 'setCity partial', 'clear', 'setCity full', 'backdrop']);
     expect(app.model.value?.city.partial).toBe(false);
   });
 

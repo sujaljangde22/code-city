@@ -11,13 +11,22 @@ import type { CitySummary } from '../net/types';
 import { h, replaceChildren, setAttribute, setText } from './dom';
 import { icon } from './icons';
 
-const MAX_LISTED = 8;
+const SOURCE = 'https://github.com/sujaljangde22/code-city';
+/** One row of cards. */
+const MAX_LISTED = 6;
 
-/** The street-name plate a repo or file is announced on. */
-export function plate(text: string, tag: 'h1' | 'h2' | 'p' = 'p', modifier = ''): HTMLElement {
-  // A break is allowed after every slash, so long names wrap where a reader would.
+/** Pictures of the cities that ship with the site, by `owner__name`. */
+const PICTURES = import.meta.glob<string>('../assets/cities/*.webp', { eager: true, query: '?url', import: 'default' });
+
+/** A repo or path as a heading. A break is allowed after every slash, so long names wrap where a reader would. */
+function heading(text: string, tag: 'h1' | 'h2' = 'h1', name = 'card__title'): HTMLElement {
   const parts = text.split('/').flatMap((part, i) => (i === 0 ? [part] : ['/', h('wbr'), part]));
-  return h(tag, { class: `plate ${modifier}`.trim() }, ...parts);
+  return h(tag, { class: name }, ...parts);
+}
+
+/** The name of the site, with its skyline. */
+export function brand(): HTMLElement {
+  return h('p', { class: 'brand' }, icon('skyline'), 'Code City');
 }
 
 /** Everything that happens before a city can be explored: the entry, opening, building and failures. */
@@ -25,7 +34,7 @@ export function createStart(app: App): HTMLElement {
   const landing = createLanding(app);
   const building = createBuilding(app);
   const other = h('div', { class: 'start__state' });
-  const column = h('main', { class: 'start' }, landing, building, other);
+  const column = h('main', { class: 'start scrolls' }, createMasthead(app), landing, building, other);
 
   effect(() => {
     const screen = app.screen.value;
@@ -34,7 +43,10 @@ export function createStart(app: App): HTMLElement {
     building.hidden = screen.kind !== 'building';
     other.hidden = screen.kind !== 'opening' && screen.kind !== 'failed';
     if (screen.kind === 'opening') {
-      replaceChildren(other, plate(name(screen.repo), 'h1'), h('p', { class: 'start__lead', role: 'status' }, 'Opening the city.'));
+      replaceChildren(
+        other,
+        h('div', { class: 'card card--middle glass' }, heading(name(screen.repo)), h('p', { class: 'card__text', role: 'status' }, 'Opening the city.')),
+      );
     }
     if (screen.kind === 'failed') {
       const view = createFailure(app, screen.failure);
@@ -46,6 +58,16 @@ export function createStart(app: App): HTMLElement {
 }
 
 const name = (repo: RepoRef): string => `${repo.owner}/${repo.name}`;
+
+function createMasthead(app: App): HTMLElement {
+  return h(
+    'header',
+    { class: 'masthead' },
+    brand(),
+    h('button', { class: 'masthead__link', type: 'button', 'aria-haspopup': 'dialog', onclick: () => app.togglePanel('how') }, 'How it works'),
+    h('a', { class: 'masthead__link', href: SOURCE, target: '_blank', rel: 'noopener' }, 'GitHub'),
+  );
+}
 
 function createLanding(app: App): HTMLElement {
   const input = h('input', {
@@ -72,28 +94,22 @@ function createLanding(app: App): HTMLElement {
         void app.submit(input.value);
       },
     },
-    h('label', { class: 'entry__label', for: 'repo' }, 'Public GitHub repo'),
-    h('div', { class: 'entry__row' }, input, submit),
+    h('label', { class: 'visually-hidden', for: 'repo' }, 'Public GitHub repo'),
+    h('div', { class: 'entry__row glass' }, input, submit),
     error,
   );
   const note = h('div', { class: 'start__note', role: 'status' });
-  const list = h('ul', { class: 'directory' });
-  const directory = h(
-    'nav',
-    { class: 'start__directory', 'aria-labelledby': 'directory-title' },
-    h('h2', { class: 'start__subtitle', id: 'directory-title' }, 'Or walk into a city that is already built'),
-    list,
-  );
+  const list = h('ul', { class: 'shelf__cards' });
   const all = signal(false);
   const more = h('button', {
-    class: 'link directory__all',
+    class: 'link shelf__all',
     type: 'button',
     onclick: () => {
       all.value = true;
       list.children[MAX_LISTED]?.querySelector('a')?.focus();
     },
   });
-  directory.append(more);
+  const directory = h('nav', { 'aria-label': 'Cities that are already built' }, list);
   const offline = h('p', { class: 'start__offline' });
 
   effect(() => {
@@ -131,7 +147,7 @@ function createLanding(app: App): HTMLElement {
     const catalog = app.catalog.value;
     const cities = catalog ? listCities(catalog) : [];
     const listed = all.value || cities.length <= MAX_LISTED ? cities : cities.slice(0, MAX_LISTED);
-    replaceChildren(list, ...listed.map(directoryRow));
+    replaceChildren(list, ...listed.map(cityCard));
     more.hidden = listed.length === cities.length;
     setText(more, `Show all ${cities.length} cities`);
     directory.hidden = cities.length === 0;
@@ -142,38 +158,43 @@ function createLanding(app: App): HTMLElement {
   return h(
     'div',
     { class: 'landing' },
-    plate('Code City', 'h1', 'plate--wordmark'),
-    h('p', { class: 'start__lead' }, 'Paste a repo and explore its whole history as a city: every file is a building, every commit leaves a light on.'),
-    note,
-    form,
-    directory,
-    offline,
+    h(
+      'div',
+      { class: 'hero' },
+      h('h1', { class: 'hero__title' }, 'Every repo is a city'),
+      h('p', { class: 'hero__lead' }, 'See any public GitHub project grow, commit by commit, as a skyline.'),
+      form,
+      note,
+      offline,
+    ),
+    h('div', { class: 'shelf' }, h('div', { class: 'shelf__top' }, createCaption(app, 'landing'), more), directory),
   );
 }
 
 function offlineText(live: boolean, stored: boolean): string {
-  if (!live) return 'New repos cannot be analysed here, because this copy of Code City has no analysis server. The cities above are complete.';
+  if (!live) return 'New repos cannot be analysed here, because this copy of Code City has no analysis server. The cities below are complete.';
   if (!stored) return 'The analysis server is not answering and no city is stored here. Try again later.';
-  return 'New repos cannot be analysed right now, because the analysis server is not answering. The cities above are complete.';
+  return 'New repos cannot be analysed right now, because the analysis server is not answering. The cities below are complete.';
 }
 
-function directoryRow(city: CitySummary): HTMLElement {
+function cityCard(city: CitySummary): HTMLElement {
   // The whole address: a bare fragment would pass for a link to a part of this page.
   const { href } = new URL(encodeShare(plainLink(city)), window.location.href);
+  const picture = PICTURES[`../assets/cities/${city.owner}__${city.name}.webp`];
+  const files = `${formatCount(city.files)} ${city.files === 1 ? 'file' : 'files'}`;
+  const years = formatYearRange(city.firstCommit, city.lastCommit);
   return h(
     'li',
     {},
     h(
       'a',
-      { class: 'directory__row', href },
-      icon('ahead'),
-      h('span', { class: 'directory__name' }, h('span', { class: 'directory__owner' }, `${city.owner}/`), h('wbr'), city.name),
-      h(
-        'span',
-        { class: 'directory__facts' },
-        h('span', {}, `${formatCount(city.files)} files`),
-        h('span', {}, formatYearRange(city.firstCommit, city.lastCommit)),
-      ),
+      { class: 'city-card glass', href, title: name(city) },
+      picture
+        ? h('img', { class: 'city-card__picture', src: picture, alt: '', width: 600, height: 300, decoding: 'async' })
+        : h('span', { class: 'city-card__picture city-card__picture--none' }, icon('skyline')),
+      h('span', { class: 'city-card__line' }, h('span', { class: 'city-card__name' }, h('span', { class: 'visually-hidden' }, `${city.owner}/`), city.name), ' ', h('span', { class: 'city-card__years' }, years)),
+      ' ',
+      h('span', { class: 'city-card__facts' }, `${city.owner}, ${files}`),
     ),
   );
 }
@@ -202,7 +223,7 @@ function createBuilding(app: App): HTMLElement {
   const live = h('p', { class: 'visually-hidden', role: 'status' });
   const view = h(
     'section',
-    { class: 'build', 'aria-label': 'Building the city' },
+    { class: 'build card glass scrolls', 'aria-label': 'Building the city' },
     title,
     h('div', { class: 'build__progress' }, percent, bar),
     h('ol', { class: 'line' }, ...stops.map((stop) => stop.element)),
@@ -219,7 +240,7 @@ function createBuilding(app: App): HTMLElement {
     if (screen.kind !== 'building') return;
     if (shownRepo !== name(screen.repo)) {
       shownRepo = name(screen.repo);
-      replaceChildren(title, plate(shownRepo, 'h1'));
+      replaceChildren(title, heading(shownRepo));
     }
     setText(percent, `${Math.floor(screen.progress * 100)}%`);
     bar.value = screen.progress;
@@ -250,8 +271,8 @@ function connectionText({ attempt, connection }: Building): string {
 }
 
 function createFailure(app: App, failure: Failure): HTMLElement {
-  const title = h('h1', { class: 'failure__title' });
-  const body = h('p', { class: 'start__lead' });
+  const title = h('h1', { class: 'card__title' });
+  const body = h('p', { class: 'card__text' });
   const again = (): void => {
     retry.disabled = true;
     app.retry();
@@ -259,7 +280,7 @@ function createFailure(app: App, failure: Failure): HTMLElement {
   const retry = h('button', { class: 'button button--primary', type: 'button', onclick: again }, 'Try again');
   const view = h(
     'section',
-    { class: 'failure', role: 'alert', tabindex: -1 },
+    { class: 'failure card card--middle glass', role: 'alert', tabindex: -1 },
     title,
     body,
     h(
@@ -283,17 +304,14 @@ function createFailure(app: App, failure: Failure): HTMLElement {
   return view;
 }
 
-/** Names the city that grows behind the start page and the first part of an analysis, and the date it has reached. */
-export function createCaption(app: App): HTMLElement {
-  const wait = h('span', { class: 'caption__wait' }, 'While you wait');
+/** Names the city that stands behind the start page or the first part of an analysis, and the date it has reached. */
+export function createCaption(app: App, on: 'landing' | 'building'): HTMLElement {
   const repo = h('span', { class: 'caption__name' });
   const date = h('span', { class: 'caption__date' });
-  const view = h('p', { class: 'caption', 'aria-hidden': 'true' }, wait, repo, date);
+  const view = h('p', { class: `caption caption--${on}`, 'aria-hidden': 'true' }, on === 'building' && h('span', {}, 'While you wait'), repo, date);
   effect(() => {
     const model = app.model.value;
-    const { kind } = app.screen.value;
-    view.hidden = model === null || model.city.partial || (kind !== 'landing' && kind !== 'building');
-    wait.hidden = kind !== 'building';
+    view.hidden = model === null || model.city.partial || app.screen.value.kind !== on;
     if (!model) return;
     setText(repo, model.repo);
     setText(date, formatDate(model.time(app.snapshot.value)));

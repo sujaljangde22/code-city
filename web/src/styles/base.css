@@ -13,12 +13,12 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--ink-0);
+  background: var(--night);
 }
 
 body {
   color: var(--text);
-  font: 400 16px/1.45 var(--sans);
+  font: 400 15px/1.45 var(--sans);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -42,19 +42,24 @@ ol {
   list-style: none;
 }
 
+h1,
 h2,
 h3 {
-  font-family: var(--sign);
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 h2 {
-  font-size: 26px;
+  font-size: 22px;
+  letter-spacing: -0.015em;
 }
 
 h3 {
-  font-size: 19px;
+  font-size: 16px;
+}
+
+strong {
+  font-weight: 600;
 }
 
 button,
@@ -66,6 +71,7 @@ input {
 }
 
 button {
+  padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
@@ -76,8 +82,8 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid var(--lamp);
-  outline-offset: 2px;
+  outline: 2px solid var(--solid);
+  outline-offset: 3px;
 }
 
 :focus:not(:focus-visible),
@@ -99,11 +105,6 @@ button:disabled {
   outline-offset: -3px;
 }
 
-/* On the start page the city is moved out from under the entry column. */
-body:not([data-screen='exploring']) #city {
-  transform: translateX(18%);
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -115,12 +116,13 @@ body:not([data-screen='exploring']) #city {
 
 .icon {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentcolor;
-  stroke-width: 2.1;
-  stroke-linejoin: miter;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .icon--solid {
@@ -128,67 +130,52 @@ body:not([data-screen='exploring']) #city {
   stroke: none;
 }
 
-/* A street-name plate: enamel, with the line set in from the edge. */
-.plate {
-  position: relative;
-  width: fit-content;
-  max-width: 100%;
-  padding: 0.34em 0.62em 0.38em;
-  border-radius: 5px;
-  background: var(--enamel);
-  box-shadow: inset 0 0 0 3px var(--enamel), inset 0 0 0 4.5px var(--enamel-line);
-  color: #fff;
-  font-family: var(--sign);
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.1;
-  overflow-wrap: anywhere;
+.glass {
+  border: 1px solid var(--edge-line);
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  backdrop-filter: var(--blur);
 }
 
 .button {
   min-height: 44px;
-  padding: 0 18px;
-  border-radius: 5px;
-  background: var(--ink-2);
-  box-shadow: inset 0 0 0 1.5px var(--line-strong);
-  font-family: var(--sign);
-  font-size: 19px;
+  padding: 0 20px;
+  border-radius: 13px;
+  background: var(--raised);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .button:hover:not(:disabled) {
-  background: var(--ink-3);
+  background: rgb(255 255 255 / 21%);
 }
 
 .button--primary {
-  background: var(--lamp);
-  box-shadow: none;
-  color: var(--on-lamp);
+  background: var(--solid);
+  color: var(--on-solid);
 }
 
 .button--primary:hover:not(:disabled) {
-  background: var(--lamp-strong);
+  background: var(--solid-hover);
 }
 
 .button:disabled {
-  background: var(--ink-2);
-  box-shadow: inset 0 0 0 1.5px var(--line);
-  color: var(--text-3);
+  background: var(--raised);
+  color: var(--text-2);
 }
 
 .icon-button {
   display: grid;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   place-items: center;
-  border-radius: 5px;
+  border-radius: 11px;
   color: var(--text-2);
 }
 
 .icon-button:hover {
-  background: var(--ink-3);
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -197,45 +184,52 @@ body:not([data-screen='exploring']) #city {
   align-items: center;
   gap: 6px;
   padding: 4px 0;
-  color: var(--lamp);
+  color: var(--text);
+  font-weight: 600;
   text-align: left;
   text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 38%);
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
 
 .link:hover {
-  color: var(--lamp-strong);
-  text-decoration-thickness: 2px;
+  text-decoration-color: currentcolor;
 }
 
 .link .icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 kbd {
   display: inline-block;
-  min-width: 22px;
-  padding: 1px 6px 2px;
-  border-radius: 3px;
-  background: var(--ink-3);
-  box-shadow: 0 1.5px 0 #000;
-  color: var(--text);
-  font: 500 15px/1.3 var(--sign);
+  min-width: 23px;
+  padding: 1px 6px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 6px;
+  color: var(--text-2);
+  font: 500 12px/1.5 var(--sans);
   text-align: center;
 }
 
 .count {
-  color: var(--text-3);
-  font-weight: 500;
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.scrolls {
+  overflow-y: auto;
+  scrollbar-color: rgb(255 255 255 / 28%) transparent;
+  scrollbar-width: thin;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .button,
   .icon-button,
   .tool,
-  .directory__row {
-    transition: background-color 120ms, color 120ms;
+  .city-card,
+  .tab {
+    transition: background-color 140ms, color 140ms, border-color 140ms;
   }
 }

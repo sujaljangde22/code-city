@@ -1,13 +1,13 @@
 import type { App } from '../app/app';
 import { SPEEDS } from '../app/clock';
-import { formatDate, plural } from '../app/format';
+import { formatDate, formatInt, plural } from '../app/format';
 import type { CityModel } from '../app/model';
 import { effect } from '../app/signal';
 import { h, replaceChildren, setAttribute, setText, svg } from './dom';
 import { icon } from './icons';
 
 const PAGE = 10;
-const LABEL_WIDTH = 40;
+const LABEL_WIDTH = 42;
 
 /**
  * The scrubber. It is linear in snapshots, which are evenly spaced by commit, so the years are
@@ -17,7 +17,7 @@ export function createTimeline(app: App): HTMLElement {
   const { clock } = app;
   const play = h('button', { class: 'timeline__play', type: 'button', onclick: () => clock.toggle() });
   const date = h('span', { class: 'timeline__date' });
-  const step = h('span', { class: 'timeline__step' });
+  const files = h('span', { class: 'timeline__files', title: 'Files standing at this date, of all that have a plot in this city' });
   const speed = h('button', {
     class: 'timeline__speed',
     type: 'button',
@@ -31,9 +31,9 @@ export function createTimeline(app: App): HTMLElement {
   const alone = h('p', { class: 'timeline__alone' }, 'This repo has a single snapshot, so there is no history to play.');
   const root = h(
     'section',
-    { class: 'timeline', 'aria-label': 'Timeline' },
+    { class: 'timeline glass', 'aria-label': 'Timeline' },
     play,
-    h('div', { class: 'timeline__now' }, date, step),
+    h('div', { class: 'timeline__now' }, date, files),
     track,
     speed,
     alone,
@@ -69,7 +69,7 @@ export function createTimeline(app: App): HTMLElement {
     const snapshot = app.snapshot.value;
     const count = model.city.snapshotCount;
     setText(date, formatDate(model.time(snapshot)));
-    setText(step, `Snapshot ${snapshot + 1} of ${count}`);
+    setText(files, `${formatInt(model.standing(snapshot))} of ${plural(model.city.fileCount, 'file')}`);
     setAttribute(track, 'aria-valuenow', snapshot + 1);
     setAttribute(track, 'aria-valuetext', `${formatDate(model.time(snapshot))}, snapshot ${snapshot + 1} of ${count}`);
   });
@@ -137,7 +137,7 @@ export function createTimeline(app: App): HTMLElement {
       tip,
       h('strong', {}, formatDate(model.time(snapshot))),
       h('span', {}, plural(edits[snapshot], 'file edit')),
-      h('span', { class: fixes[snapshot] > 0 ? 'is-fix' : '' }, `${fixes[snapshot]} in bug fixes`),
+      h('span', { class: 'track__tip-fixes' }, `${fixes[snapshot]} in bug fixes`),
     );
     tip.hidden = false;
     const box = track.getBoundingClientRect();

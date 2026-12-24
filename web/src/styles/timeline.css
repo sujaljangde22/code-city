@@ -6,59 +6,62 @@
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 16px;
+  gap: 0 20px;
   height: var(--timeline-height);
-  padding: 0 16px;
-  border-radius: 5px;
-  background: var(--ink-1);
+  padding: 0 14px 0 18px;
+  border-radius: var(--round-panel);
 }
 
 .timeline__play {
   display: grid;
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   place-items: center;
-  border-radius: 5px;
-  background: var(--lamp);
-  color: var(--on-lamp);
+  border-radius: 50%;
+  background: var(--solid);
+  color: var(--on-solid);
 }
 
 .timeline__play:hover {
-  background: var(--lamp-strong);
+  background: var(--solid-hover);
 }
 
 .timeline__play .icon {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
 }
 
 /* As wide as the longest date, so the track does not breathe with it. */
 .timeline__now {
-  min-width: 158px;
+  min-width: 142px;
 }
 
 .timeline__date {
   display: block;
-  font: 600 32px/1.1 var(--sign);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
-.timeline__step {
+.timeline__files {
   color: var(--text-2);
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
 .timeline__speed {
-  width: 48px;
+  width: 44px;
   height: 44px;
-  border-radius: 5px;
+  border-radius: 12px;
   color: var(--text-2);
-  font: 600 20px/1 var(--sign);
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .timeline__speed:hover {
-  background: var(--ink-3);
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -73,20 +76,20 @@
 
 .track {
   position: relative;
-  height: 72px;
+  height: 70px;
   cursor: pointer;
   touch-action: none;
   user-select: none;
 }
 
 .track:focus-visible {
-  border-radius: 3px;
+  border-radius: 6px;
   outline-offset: 4px;
 }
 
 .track__chart {
   position: absolute;
-  inset: 4px 0 20px;
+  inset: 5px 0 22px;
 }
 
 .bars {
@@ -105,7 +108,7 @@
 }
 
 .bars--ahead {
-  opacity: 0.4;
+  opacity: 0.38;
 }
 
 .track__years {
@@ -116,82 +119,70 @@
 
 .track__year {
   position: absolute;
-  top: 0;
   bottom: 0;
-  display: flex;
-  align-items: flex-end;
-  padding-left: 5px;
-  border-left: 1px solid rgb(107 143 143 / 45%);
+  height: 16px;
   color: var(--text-2);
-  font: 500 15px/16px var(--sign);
+  font-size: 12px;
+  line-height: 16px;
 }
 
+/* A year without room for its number is a tick. */
 .track__year--minor {
-  top: calc(100% - 18px);
-  bottom: 10px;
+  bottom: 5px;
+  width: 1px;
+  height: 6px;
+  background: rgb(255 255 255 / 34%);
 }
 
 .track__head {
   position: absolute;
   top: 0;
-  bottom: 16px;
+  bottom: 18px;
   width: 3px;
   margin-left: -1.5px;
-  background: var(--lamp);
-}
-
-.track__head::before {
-  position: absolute;
-  top: -3px;
-  left: -5px;
-  border: 6.5px solid transparent;
-  border-top: 9px solid var(--lamp);
-  content: '';
+  border-radius: 3px;
+  background: var(--solid);
+  box-shadow: 0 0 0 1.5px rgb(16 24 31 / 75%);
 }
 
 .track__tip {
   position: absolute;
-  bottom: calc(100% + 18px);
+  bottom: calc(100% + 24px);
   left: 0;
   display: flex;
-  gap: 12px;
-  padding: 6px 12px 7px;
-  border-radius: 5px;
-  background: var(--ink-1);
-  box-shadow: 0 0 0 1px var(--line);
+  gap: 14px;
+  padding: 7px 14px 8px;
+  border-radius: 12px;
+  background: var(--glass-dense);
+  box-shadow: 0 0 0 1px var(--edge-line), var(--shadow);
   color: var(--text-2);
-  font-size: 15px;
+  font-size: 14px;
   pointer-events: none;
   white-space: nowrap;
 }
 
 .track__tip strong {
   color: var(--text);
-  font-weight: 600;
 }
 
-.track__tip .is-fix::before {
+.track__tip span::before {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 6px;
-  background: var(--fire);
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 2px;
+  background: var(--bars);
   content: '';
+}
+
+.track__tip .track__tip-fixes::before {
+  background: var(--fire);
 }
 
 @media (max-width: 1100px) {
   .timeline {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    gap: 0 12px;
-    padding: 0 12px;
-  }
-
-  .timeline__now {
-    min-width: 134px;
-  }
-
-  .timeline__date {
-    font-size: 27px;
+    gap: 0 14px;
+    padding: 0 10px 0 14px;
   }
 }
 
@@ -203,6 +194,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     height: calc(var(--timeline-height) + env(safe-area-inset-bottom));
     padding: 8px 14px calc(6px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
     border-radius: 0;
   }
 
@@ -230,7 +222,7 @@
   }
 
   .track__chart {
-    inset: 2px 0 18px;
+    inset: 2px 0 20px;
   }
 }
 
@@ -249,11 +241,7 @@
   }
 
   .timeline__date {
-    font-size: 20px;
-  }
-
-  .timeline__step {
-    font-size: 13px;
+    font-size: 17px;
   }
 
   .track {
@@ -261,6 +249,6 @@
   }
 
   .track__chart {
-    inset: 2px 0 17px;
+    inset: 2px 0 18px;
   }
 }

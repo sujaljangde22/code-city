@@ -96,7 +96,7 @@ const HINT_MS = 8000;
 export function createHint(app: App, canvas: HTMLElement, hasKeyboard: () => boolean): HTMLElement {
   const text = h('span');
   const close = h('button', { class: 'icon-button', type: 'button', 'aria-label': 'Close hint', onclick: () => (fresh.value = false) }, icon('close'));
-  const root = h('div', { class: 'hint', role: 'status', hidden: true }, text, close);
+  const root = h('div', { class: 'hint glass', role: 'status', hidden: true }, text, close);
   const fresh = signal(preferences.get('moved') !== 'yes');
   let timer: ReturnType<typeof setTimeout> | undefined;
 

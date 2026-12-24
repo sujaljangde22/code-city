@@ -24,11 +24,11 @@ ROOT = Path(__file__).resolve().parents[3]
 CLONES = ROOT / ".cache" / "clones"
 OUTPUT = ROOT / "web" / "public" / "cities"
 CITIES = (
-    "pallets/flask",
-    "psf/requests",
-    "expressjs/express",
     "vuejs/core",
     "django/django",
+    "pallets/flask",
+    "expressjs/express",
+    "psf/requests",
     "sujaljangde22/one-more-loop",
 )
 

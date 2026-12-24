@@ -24,11 +24,11 @@ export function createSearch(app: App): HTMLElement {
     'aria-controls': 'search-results',
     'aria-autocomplete': 'list',
   });
-  const results = h('ul', { class: 'search__results', id: 'search-results', role: 'listbox', 'aria-label': 'Files' });
+  const results = h('ul', { class: 'search__results scrolls', id: 'search-results', role: 'listbox', 'aria-label': 'Files' });
   const count = h('p', { class: 'search__count', role: 'status' });
   const dialog = h(
     'dialog',
-    { class: 'search', 'aria-label': 'Find a file' },
+    { class: 'search glass', 'aria-label': 'Find a file' },
     h('div', { class: 'search__bar' }, icon('search'), input, h('button', { class: 'icon-button', type: 'button', 'aria-label': 'Close search', onclick: () => (app.panel.value = null) }, icon('close'))),
     results,
     count,

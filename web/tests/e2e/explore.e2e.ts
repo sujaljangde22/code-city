@@ -41,7 +41,7 @@ test('clicking a building selects its file', async ({ page, city }) => {
     await expect(city.inspector).toBeHidden();
     // Picking reads the frame that was drawn last, so the click is repeated until the new view is on screen.
     await expect(async () => {
-      await city.canvas.click();
+      await city.clickMiddle();
       await expect(city.fileName).toHaveAttribute('title', facts.paths[target], { timeout: 1000 });
     }).toPass();
     await city.expectSelected(facts.paths[target]);

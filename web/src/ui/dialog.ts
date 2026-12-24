@@ -24,7 +24,7 @@ export function createBoard(app: App, panel: Exclude<Panel, null>, title: string
   const id = uniqueId('board');
   const dialog = h(
     'dialog',
-    { class: 'board', 'aria-labelledby': id },
+    { class: 'board glass', 'aria-labelledby': id },
     h(
       'div',
       { class: 'board__inner' },

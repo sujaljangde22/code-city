@@ -29,6 +29,8 @@ export class Uniforms {
   readonly uResolution = uniform(new Vector2(1, 1));
   readonly uInverseView = uniform(new Matrix4());
   readonly uTanHalfFov = uniform(new Vector2());
+  /** How far the middle of the picture is beside the line of sight, at distance 1. */
+  readonly uLensShift = uniform(0);
   /** -1 while the reflection in the water is drawn. */
   readonly uFlip = uniform(1);
   // Air and light

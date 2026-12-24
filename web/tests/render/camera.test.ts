@@ -1,6 +1,8 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { Backdrop } from '../../src/render/backdrop';
 import { OrbitController } from '../../src/render/camera/orbit';
+import { Pose } from '../../src/render/camera/pose';
 import { Rig } from '../../src/render/camera/rig';
 import { streetEntry, WalkController } from '../../src/render/camera/walk';
 import { Flyover, planFlyover, sampleKeys } from '../../src/render/flyover';
@@ -193,5 +195,54 @@ describe('planFlyover', () => {
     const keys = planFlyover({ layout, grid, height: tall, burning: [file] });
     const looksAt = keys.filter((key) => Math.hypot(key.target.x - layout.buildings[file * 4], key.target.z - layout.buildings[file * 4 + 1]) < 1);
     expect(looksAt.length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('beside the panels', () => {
+  const lookAt = (share: number): { camera: PerspectiveCamera; target: Vector3 } => {
+    const camera = new PerspectiveCamera(45, 1.6, 1, 1e5);
+    const rig = new Rig(camera, { mode: vi.fn(), flyover: vi.fn() }, vi.fn());
+    rig.setAside(share);
+    rig.setState({ mode: 'orbit', position: [300, 260, 420], target: [40, 20, -60] }, false);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    return { camera, target: new Vector3(40, 20, -60) };
+  };
+
+  it('shows what is orbited in the middle of what no panel covers, without moving the camera', () => {
+    const centred = lookAt(0);
+    const aside = lookAt(-0.28);
+    expect(centred.target.clone().project(centred.camera).x).toBeCloseTo(0, 5);
+    expect(aside.target.clone().project(aside.camera).x).toBeCloseTo(-0.28, 5);
+    expect(aside.camera.position.distanceTo(centred.camera.position)).toBeLessThan(1e-6);
+    expect(aside.camera.quaternion.angleTo(centred.camera.quaternion)).toBeLessThan(1e-6);
+  });
+
+  it('keeps an upright tower over the target upright', () => {
+    const { camera, target } = lookAt(-0.28);
+    const roof = target.clone().setY(150).project(camera);
+    expect(roof.x).toBeCloseTo(target.project(camera).x, 5);
+  });
+});
+
+describe('Backdrop', () => {
+  it.each([1.33, 1.6, 2.4])('leaves the upper part of the picture free for the headline at aspect %f', (aspect) => {
+    const tallest = Math.max(...skyline.filter((_, i) => i % 3 === 1));
+    const camera = new PerspectiveCamera(45, aspect, 1, 1e5);
+    const pose = new Pose();
+    const backdrop = new Backdrop({ skyline, tallest }, () => aspect, true);
+    let highest = -1;
+    for (let t = 0; t < 120; t += 10) {
+      expect(backdrop.sample(t, pose)).toBe(true);
+      pose.apply(camera);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      for (let i = 0; i < skyline.length; i += 3) {
+        const at = new Vector3().fromArray(skyline, i).project(camera);
+        if (at.z < 1) highest = Math.max(highest, at.y);
+      }
+    }
+    expect(highest).toBeLessThan(0.3);
+    expect(highest).toBeGreaterThan(0.1);
   });
 });

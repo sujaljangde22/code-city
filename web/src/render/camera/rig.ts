@@ -1,7 +1,7 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { CameraMode, CameraState } from '../../types';
 import { OrbitController, type Bounds } from './orbit';
-import { Pose, smootherstep } from './pose';
+import { damping, Pose, smootherstep } from './pose';
 import { streetEntry, WalkController, type WalkWorld } from './walk';
 
 /** A scripted camera path. `sample` returns false once it is over. */
@@ -31,6 +31,9 @@ export class Rig {
   private sinceReport = 0;
   private moved = false;
   private world: WalkWorld | null = null;
+  /** How far beside the middle of the picture the orbit's target stands: -1 is the left edge, 1 the right one. */
+  private aside = 0;
+  private asideGoal = 0;
   reducedMotion = false;
 
   constructor(private readonly camera: PerspectiveCamera, private readonly events: RigEvents, private readonly report: () => void) {}
@@ -41,6 +44,10 @@ export class Rig {
 
   get flying(): boolean {
     return this.shot !== null;
+  }
+
+  get playing(): Shot | null {
+    return this.shot;
   }
 
   setCity(bounds: Bounds, world: WalkWorld, keep: boolean, aspect: number): void {
@@ -62,6 +69,11 @@ export class Rig {
     this.orbit.overview(aspect);
     this.changeMode('orbit');
     if (!animate) this.update(0);
+  }
+
+  /** Panels cover the sides of the picture: show what is orbited in the middle of the rest. */
+  setAside(share: number): void {
+    this.asideGoal = share;
   }
 
   setMode(mode: CameraMode): void {
@@ -115,7 +127,10 @@ export class Rig {
   setState(state: CameraState, animate: boolean): void {
     this.endShot();
     if (animate) this.transition(1.4);
-    else this.blend = null;
+    else {
+      this.blend = null;
+      this.aside = this.asideGoal;
+    }
     if (state.mode === 'walk') this.walk.place(state.position[0], state.position[2], state.target[0], state.target[1]);
     else this.orbit.setState(this.forward.fromArray(state.position), this.spot.fromArray(state.target));
     this.changeMode(state.mode);
@@ -129,9 +144,10 @@ export class Rig {
     if (this.reducedMotion) this.orbit.settle();
   }
 
-  play(shot: Shot): void {
+  play(shot: Shot, animate = true): void {
     if (this.current === 'walk') this.changeMode('orbit');
-    this.transition(1.8);
+    if (animate) this.transition(1.8);
+    else this.blend = null;
     this.shot = shot;
     this.shotTime = 0;
     this.events.flyover(true);
@@ -174,7 +190,20 @@ export class Rig {
       if (t >= 1) this.blend = null;
     } else this.pose.copy(source);
     this.pose.apply(this.camera);
+    this.shiftLens(dt);
     this.reportMotion(dt);
+  }
+
+  /**
+   * Shifts the lens, as architects do: the camera neither moves nor turns, so towers stay upright and a link holds the
+   * same view whatever panels are open.
+   */
+  private shiftLens(dt: number): void {
+    const goal = this.current === 'orbit' && !this.shot ? this.asideGoal : 0;
+    this.aside += (goal - this.aside) * (this.reducedMotion ? 1 : damping(5, dt));
+    if (Math.abs(goal - this.aside) < 1e-4) this.aside = goal;
+    const { camera } = this;
+    camera.filmOffset = -this.aside * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * camera.getFilmWidth();
   }
 
   /** At most five reports a second while moving, and one when the camera comes to rest. */

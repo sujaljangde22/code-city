@@ -6,6 +6,7 @@ import type { CameraMode, CameraState, City, CityViewEvents, DistrictChunk, ICit
 import { Rig } from './camera/rig';
 import { CityScene, type FrameInfo } from './CityScene';
 import { Input } from './input';
+import { Backdrop } from './backdrop';
 import { loadSignFont } from './labels';
 import { Mirror } from './mirror';
 import { Picker } from './picker';
@@ -65,6 +66,7 @@ export class CityView implements ICityView {
   private shadowsStale = true;
   private width = 1;
   private height = 1;
+  private covered = { left: 0, right: 0 };
   private readonly frameInfo: FrameInfo = { dt: 0, camera: this.camera, width: 1, height: 1, onFoot: false, flying: false, still: false };
   /** `stale`: what lies under the cursor may have changed since the last pick. */
   private readonly cursor = { x: 0, y: 0, inside: false, moved: false, stale: false };
@@ -167,7 +169,7 @@ export class CityView implements ICityView {
       { width: scene.layout.width, depth: scene.layout.depth, tallest: scene.tallest, skyline: scene.skyline },
       scene.walkWorld(() => this.uniforms.uTime.value),
       keepCamera,
-      this.camera.aspect,
+      this.freeAspect,
     );
     this.hover(null);
     if (selected !== null) this.link(selected);
@@ -273,7 +275,12 @@ export class CityView implements ICityView {
 
   overview(options: { animate?: boolean } = {}): void {
     this.input.unlock();
-    this.rig.overview(this.camera.aspect, options.animate ?? false);
+    this.rig.overview(this.freeAspect, options.animate ?? false);
+  }
+
+  /** Of the part of the picture that no panel covers. */
+  private get freeAspect(): number {
+    return this.camera.aspect * Math.max(0.4, 1 - (this.covered.left + this.covered.right) / this.width);
   }
 
   setFlyover(playing: boolean): void {
@@ -282,6 +289,19 @@ export class CityView implements ICityView {
       this.input.unlock();
       this.rig.play(this.city.flyover(this.uniforms.uTime.value));
     }
+  }
+
+  setBackdrop(options: { animate?: boolean } = {}): void {
+    const { city, rig } = this;
+    if (!city || (rig.playing instanceof Backdrop && rig.playing.city === city)) return;
+    this.input.unlock();
+    rig.play(new Backdrop(city, () => this.camera.aspect, !this.motion.matches), options.animate ?? false);
+  }
+
+  setCovered(covered: { left: number; right: number }): void {
+    this.covered = covered;
+    this.rig.setAside((covered.left - covered.right) / this.width);
+    this.touched = true;
   }
 
   on<K extends keyof CityViewEvents>(event: K, fn: Listener<K>): () => void {
@@ -454,6 +474,7 @@ export class CityView implements ICityView {
     uniforms.uInverseView.value.extractRotation(camera.matrixWorld);
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     uniforms.uTanHalfFov.value.set(tan * camera.aspect, tan);
+    uniforms.uLensShift.value = camera.filmOffset / camera.getFilmWidth();
     uniforms.uPixelAngle.value = (2 * tan) / uniforms.uResolution.value.y;
   }
 
@@ -497,12 +518,17 @@ export class CityView implements ICityView {
 
   // Size and quality
 
+  get glass(): boolean {
+    return this.tier.glass;
+  }
+
   private get tier(): Tier {
     return TIERS[this.governor.level];
   }
 
   private applyTier(): void {
     const { tier } = this;
+    this.emit('glass', { affordable: tier.glass });
     this.shadow.setSize(Math.min(tier.shadowSize, this.renderer.capabilities.maxTextureSize));
     this.uniforms.uInteriors.value = tier.interiors ? 1 : 0;
     this.uniforms.uGrain.value = tier.bare ? 0 : 1;
@@ -526,6 +552,7 @@ export class CityView implements ICityView {
     this.post.configure({ width: w, height: h, samples: tier.samples, bloomScale: tier.bloomScale });
     this.mirror.configure(w, h, tier.mirrorScale);
     this.camera.aspect = this.width / this.height;
+    this.setCovered(this.covered);
     this.touched = true;
   }
 

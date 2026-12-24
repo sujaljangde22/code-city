@@ -14,11 +14,11 @@ import type { Uniforms } from './uniforms';
 
 const MAX_LABELS = 140;
 const ATLAS_WIDTH = 2048;
-const CELL = 76; // atlas pixels: three times the usual size on screen, for sharp lettering
-const FONT = `600 42px "Barlow Condensed", "Arial Narrow", sans-serif`;
+const CELL = 76; // atlas pixels: over twice the size on screen, for sharp lettering
+const FONT = `600 38px "Hanken Grotesk", system-ui, sans-serif`;
 const TIDY_EVERY = 0.12; // seconds
 const EMPTY_ANCHOR = 16; // metres above the street when no building stands
-const SMALLEST = 62; // CSS pixels: a district seen smaller than its own sign needs none
+const SMALLEST = 62; // CSS pixels: a district seen smaller than this needs no sign
 const GAP = 6; // CSS pixels kept free between signs
 
 /** Resolves once the signs' typeface can be drawn, or soon anyway: a sign in the wrong face beats a city that waits. */
@@ -37,7 +37,7 @@ export function districtName(city: Pick<City, 'dirs' | 'strings' | 'meta'>, dir:
   return name.length > 30 ? `${name.slice(0, 29)}…` : name;
 }
 
-/** Enamel street signs over the districts, sized in pixels and never on top of each other. */
+/** Signs over the districts, of the same dark glass as the panels, sized in pixels and never on top of each other. */
 export class Labels {
   readonly mesh: Mesh;
   private readonly texture: CanvasTexture;
@@ -158,7 +158,7 @@ export class Labels {
       const standing = anchors[i * 3 + 1] > EMPTY_ANCHOR;
       let show = at.z < 1 && Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1 && pixels > (standing ? SMALLEST : SMALLEST * 2) ? 1 : 0;
       if (onFoot) show *= distance < 420 ? 1 : 0;
-      const plate = Math.min(27, Math.max(17, 13 + pixels * 0.035));
+      const plate = Math.min(30, Math.max(22, 18 + pixels * 0.035));
       if (show > 0) {
         const x = (at.x * 0.5 + 0.5) * width;
         const y = (0.5 - at.y * 0.5) * height;
@@ -213,16 +213,14 @@ function drawAtlas(names: readonly string[]): Atlas {
   names.forEach((name, i) => {
     const [px, py] = spots[i];
     const w = widths[i];
-    g.fillStyle = '#0d4a4c';
+    g.fillStyle = '#101a21';
     g.beginPath();
-    g.roundRect(px + 4, py + 4, w - 8, CELL - 8, 9);
+    g.roundRect(px + 4, py + 4, w - 8, CELL - 8, 22);
     g.fill();
-    g.strokeStyle = '#d7e6de';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.roundRect(px + 9, py + 9, w - 18, CELL - 18, 6);
+    g.strokeStyle = '#4a565e';
+    g.lineWidth = 2.5;
     g.stroke();
-    g.fillStyle = '#ebf2ec';
+    g.fillStyle = '#f3f6f8';
     g.fillText(name, px + w / 2, py + CELL / 2 + 3, w - 40);
     // v runs down the canvas, and the quad's upper edge has the larger corner value.
     cells.set([px / canvas.width, (py + CELL) / canvas.height, (px + w) / canvas.width, py / canvas.height], i * 4);

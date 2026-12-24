@@ -6,12 +6,14 @@ type Listeners = { [K in keyof CityViewEvents]: Set<(e: CityViewEvents[K]) => vo
 export class StubCityView implements ICityView {
   readonly calls: string[] = [];
   software = false;
+  glass = true;
   city: City | null = null;
   time = 0;
+  covered = { left: 0, right: 0 };
   selected: number | null = null;
   camera: CameraState = { mode: 'orbit', position: [120, 90, 120], target: [0, 0, 0] };
   readonly #listeners: Listeners = {
-    hover: new Set(), select: new Set(), mode: new Set(), camera: new Set(), flyover: new Set(), contextlost: new Set(),
+    hover: new Set(), select: new Set(), mode: new Set(), camera: new Set(), flyover: new Set(), glass: new Set(), contextlost: new Set(),
     contextrestored: new Set(),
   };
 
@@ -66,6 +68,15 @@ export class StubCityView implements ICityView {
 
   setFlyover(playing: boolean): void {
     this.emit('flyover', { playing });
+  }
+
+  setBackdrop(): void {
+    this.calls.push('backdrop');
+    this.emit('flyover', { playing: true });
+  }
+
+  setCovered(covered: { left: number; right: number }): void {
+    this.covered = covered;
   }
 
   on<K extends keyof CityViewEvents>(event: K, fn: (e: CityViewEvents[K]) => void): () => void {

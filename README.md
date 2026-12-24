@@ -21,10 +21,12 @@ It parses Python, JavaScript and TypeScript. Files in other languages stand in t
 
 | | |
 |---|---|
+| ![The start page](docs/images/start-page.jpg) | ![A selected file](docs/images/vue-core-file.jpg) |
+| The start page, with a live city behind it | A selected file: its size, its fixes, the forecast and what it imports |
+| ![vuejs/core in an earlier year](docs/images/vue-core-history.jpg) | ![The legend](docs/images/legend.jpg) |
+| Any date is one drag away | The legend says what each mark stands for |
 | ![django/django](docs/images/django-skyline.jpg) | ![A street in django](docs/images/django-street.jpg) |
 | **django/django**, 7,429 files and 35,210 commits | The same city on foot |
-| ![vuejs/core with its imports](docs/images/vue-core-imports.jpg) | ![vuejs/core in an earlier year](docs/images/vue-core-history.jpg) |
-| A selected file, its imports and a hidden coupling | Any date is one drag away |
 
 ## Run it
 
@@ -157,4 +159,4 @@ deploy/    one server with HTTPS, backups and updates; or a static site
 docs/      formats, security, model card, measurements
 ```
 
-All art is generated in code. Fonts: Barlow and Barlow Condensed, under the SIL Open Font License.
+All art is generated in code. Font: Hanken Grotesk, under the SIL Open Font License.

@@ -3,6 +3,7 @@
 
 uniform mat4 uInverseView;        // rotation only
 uniform vec2 uTanHalfFov;         // horizontal, vertical
+uniform float uLensShift;
 uniform float uClock;
 uniform float uPixelAngle;
 in vec2 vUv;
@@ -44,7 +45,7 @@ float farShore(vec3 dir, float angle) {
 }
 
 void main() {
-  vec2 p = (vUv * 2.0 - 1.0) * uTanHalfFov;
+  vec2 p = (vUv * 2.0 - 1.0) * uTanHalfFov + vec2(uLensShift, 0.0);
   vec3 dir = normalize(mat3(uInverseView) * vec3(p, -1.0));
   vec3 color = skyRadiance(dir);
   float haze = exp(-max(dir.y, 0.0) * 9.0);

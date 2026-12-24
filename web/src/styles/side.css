@@ -1,0 +1,663 @@
+/* The panel at the right: the selected file, or where to start. */
+.side {
+  position: absolute;
+  top: var(--gap);
+  right: var(--gap);
+  width: var(--panel);
+  max-height: calc(100% - var(--timeline-height) - 3 * var(--gap));
+  border-radius: var(--round-panel);
+}
+
+.quiet {
+  color: var(--text-2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Start here */
+
+.guide {
+  padding: 18px 16px 18px 24px;
+}
+
+.guide__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.guide__lead {
+  padding: 6px 8px 14px 0;
+  color: var(--text-2);
+}
+
+.guide__row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 14px;
+  width: calc(100% + 12px);
+  margin-left: -10px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.guide__row:hover {
+  background: var(--hover);
+}
+
+.guide__sample {
+  display: grid;
+  grid-row: 1 / 4;
+  align-self: start;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 8%);
+}
+
+.guide__sample svg {
+  width: 34px;
+  height: 27px;
+}
+
+.guide__sample--play {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+.guide__sample--play svg {
+  width: 22px;
+  height: 22px;
+}
+
+.guide__what {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.guide__which {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.guide__note {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.guide__more {
+  margin-top: 10px;
+}
+
+/* A file */
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.inspector__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 20px 16px 16px 24px;
+}
+
+.inspector__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector__dir {
+  padding-top: 5px;
+  color: var(--text-2);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.inspector__name {
+  margin-top: 2px;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.inspector__resize {
+  display: none;
+}
+
+.inspector__body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 22px;
+}
+
+.inspector__status {
+  margin-bottom: 14px;
+  color: var(--window);
+}
+
+.inspector__source {
+  margin-top: 16px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.facts .fact {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.facts dt {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.facts dd {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+/* The same mark as these fixes have on the timeline. */
+.facts .fact--fixes {
+  position: relative;
+}
+
+.facts .fact--fixes dt {
+  margin-left: 14px;
+}
+
+.facts .fact--fixes::before {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--fire);
+  content: '';
+}
+
+.spark {
+  margin-top: 20px;
+}
+
+.spark figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.spark__plot {
+  position: relative;
+  height: 62px;
+  margin-top: 8px;
+}
+
+.spark__chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.spark__area {
+  fill: rgb(255 255 255 / 12%);
+}
+
+.spark__line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6px;
+  vector-effect: non-scaling-stroke;
+}
+
+.spark__marker,
+.spark__cursor {
+  position: absolute;
+  top: -3px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 55%);
+}
+
+.spark__cursor {
+  background: var(--window);
+}
+
+.forecast {
+  margin-top: 20px;
+  padding: 15px 18px 14px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 7%);
+}
+
+.forecast[data-likely='yes'] {
+  background: var(--window-soft);
+}
+
+.forecast__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.forecast__top h3 {
+  font-size: 17px;
+}
+
+.forecast__top span,
+.forecast > p {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.forecast > p strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Ten windows, one for every tenth of the chance. */
+.forecast__windows {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 11px;
+}
+
+.forecast__windows i {
+  flex: 1;
+  height: 22px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 11%);
+}
+
+.forecast__windows .is-lit {
+  background: var(--window);
+  box-shadow: 0 0 14px rgb(255 170 70 / 45%);
+}
+
+.forecast > .forecast__caution {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--window);
+}
+
+.forecast__caution .icon {
+  margin-top: 1px;
+}
+
+.forecast .quiet {
+  margin-top: 8px;
+}
+
+/* One press away. */
+.more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--text-2);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary::after {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 3px;
+  border: solid currentcolor;
+  border-width: 0 1.6px 1.6px 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.more[open] summary::after {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+
+.more summary:hover {
+  color: var(--text);
+}
+
+.more p {
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.forecast .more {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.more--facts {
+  margin: 12px 0 0;
+}
+
+.more--facts .ledger {
+  margin-top: 4px;
+}
+
+.inspector__forecast > .more {
+  margin-top: 14px;
+}
+
+.tabs {
+  display: flex;
+  justify-content: space-between;
+  margin: 16px -10px 8px;
+}
+
+.tab {
+  padding: 7px 8px 8px;
+  border-radius: 10px;
+  color: #cdd7dd;
+  font-size: 13.5px;
+  white-space: nowrap;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.tab:hover {
+  background: var(--hover);
+}
+
+.tab[aria-selected='true'] {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+[role='tabpanel'] h3 {
+  margin: 6px 0 2px;
+}
+
+[role='tabpanel'] section + section {
+  margin-top: 16px;
+}
+
+[role='tabpanel'] .link {
+  margin-top: 4px;
+}
+
+/* The colours the renderer draws the links of the selected file in. */
+.drawn-as {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.drawn-as::before {
+  width: 22px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--road-out);
+  content: '';
+}
+
+.drawn-as[data-link='in']::before {
+  background: var(--road-in);
+}
+
+.drawn-as[data-link='tunnel']::before {
+  background: repeating-linear-gradient(90deg, var(--tunnel) 0 6px, transparent 6px 8px);
+}
+
+.files__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.files__row:hover {
+  background: var(--hover);
+}
+
+.files__name {
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Gives way before the name does, and at its start: its end says where the file is. */
+.files__dir {
+  flex: 1 1 0;
+  min-width: 60px;
+  overflow: hidden;
+  color: var(--text-2);
+  direction: rtl;
+  font-size: 13px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files__dir:has(bdi:empty) {
+  display: none;
+}
+
+.files__note {
+  flex-basis: 100%;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.authors {
+  margin-top: 4px;
+}
+
+.authors li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.authors__name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.authors__commits {
+  flex: none;
+  color: var(--text-2);
+}
+
+@media (max-width: 1240px) {
+  .guide {
+    padding-left: 20px;
+  }
+
+  .inspector__header {
+    padding-left: 20px;
+  }
+
+  .inspector__body {
+    padding-inline: 20px;
+  }
+
+  .inspector__name {
+    font-size: 26px;
+  }
+}
+
+/* A phone held upright: a sheet above the timeline. */
+@media (max-width: 559px), (max-width: 700px) and (min-height: 501px) {
+  .side {
+    top: auto;
+    right: 0;
+    bottom: calc(var(--timeline-height) + env(safe-area-inset-bottom));
+    left: 0;
+    width: auto;
+    max-height: calc(100% - var(--timeline-height) - 100px);
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: none;
+  }
+
+  .side .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .guide {
+    max-height: none;
+    padding: 4px 4px 8px 16px;
+  }
+
+  .guide__lead {
+    padding-bottom: 6px;
+    font-size: 14px;
+  }
+
+  .guide__list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 10px;
+    margin-right: 10px;
+  }
+
+  /* The legend takes the same place. */
+  .hud:has(.legend:not([hidden])) .guide {
+    display: none;
+  }
+
+  /* The first four say the most. */
+  .guide__list li:nth-child(n + 5),
+  .guide__note,
+  .guide__more {
+    display: none;
+  }
+
+  .guide__row {
+    grid-template-columns: 38px minmax(0, 1fr);
+    column-gap: 10px;
+    width: 100%;
+    height: 100%;
+    min-height: 48px;
+    margin: 0;
+    padding: 5px 0;
+  }
+
+  .guide__sample {
+    grid-row: 1 / 3;
+    align-self: center;
+    width: 38px;
+    height: 38px;
+  }
+
+  .guide__sample svg {
+    width: 26px;
+    height: 22px;
+  }
+
+  .guide__what {
+    align-self: end;
+  }
+
+  .guide__which {
+    align-self: start;
+    font-size: 14px;
+  }
+
+  .inspector__resize {
+    display: grid;
+  }
+
+  .inspector[data-size='full'] .inspector__resize .icon {
+    transform: rotate(180deg);
+  }
+
+  .inspector__header {
+    padding: 10px 8px 10px 16px;
+    touch-action: none;
+  }
+
+  .inspector__name {
+    font-size: 22px;
+  }
+
+  .inspector__body {
+    padding-inline: 16px;
+  }
+
+  .inspector[data-size='peek'] .inspector__body {
+    padding-bottom: 12px;
+    overflow: hidden;
+  }
+
+  .inspector[data-size='peek'] .inspector__body > :not(.facts, .inspector__status) {
+    display: none;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 500px) {
+  .side {
+    top: calc(var(--bar) + 2 * var(--gap));
+    max-height: calc(100% - var(--bar) - var(--timeline-height) - 4 * var(--gap));
+  }
+
+  .side .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .guide {
+    padding-block: 6px;
+  }
+
+  .inspector__header {
+    padding: 6px 4px 6px 16px;
+  }
+
+  .inspector__name {
+    font-size: 20px;
+  }
+}
