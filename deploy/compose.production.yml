@@ -1,0 +1,70 @@
+# The public server, on top of docker-compose.yml. deploy/env.example loads both files; see docs/DEPLOY.md.
+#
+#   internet ── 443 ──▶ caddy ──▶ web ──▶ api        worker ──▶ gateway ── 443 ──▶ github.com
+#
+# The memory limits below and in env.example add up to about 3.2 GB: a machine with 4 GB, and swap.
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    init: true
+    read_only: true
+    # Root inside, because its volumes belong to root, but with one capability instead of all of them.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      CODECITY_SITE: ${CODECITY_SITE:?set it to the name of the site, like city.example.org}
+    ports:
+      - "${CODECITY_HTTP_PORT:-80}:80"
+      - "${CODECITY_HTTPS_PORT:-443}:443"
+      - "${CODECITY_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Holds the certificates. Losing it means asking for new ones, and there is a weekly limit.
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [outside, door]
+    mem_limit: 192m
+    pids_limit: 128
+    cpus: 1
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    depends_on:
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+
+  # Visitors come through Caddy, so the gateway is only the worker's way to GitHub.
+  gateway:
+    ports: !reset []
+
+  web:
+    build:
+      args:
+        VITE_SITE_URL: https://${CODECITY_SITE}/
+
+  db:
+    mem_limit: 448m
+    memswap_limit: 448m
+
+  api:
+    mem_limit: 256m
+    memswap_limit: 256m
+
+networks:
+  outside:
+    driver_opts:
+      # A fixed name, so that deploy/egress.sh can write rules for it.
+      com.docker.network.bridge.name: codecity0
+
+volumes:
+  caddy-data:
+  caddy-config:

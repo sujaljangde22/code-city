@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p bench",
     "test:gpu": "playwright test -c tests/render/playwright.config.ts",
+    "e2e": "playwright test",
     "bench": "node bench/run.ts"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
