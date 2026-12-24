@@ -5,6 +5,7 @@ type Listeners = { [K in keyof CityViewEvents]: Set<(e: CityViewEvents[K]) => vo
 /** Stands in for the 3D view: keeps the state the page can observe and records what was asked of it. */
 export class StubCityView implements ICityView {
   readonly calls: string[] = [];
+  software = false;
   city: City | null = null;
   time = 0;
   selected: number | null = null;

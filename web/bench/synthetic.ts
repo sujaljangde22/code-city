@@ -103,7 +103,7 @@ export function syntheticCity({ files: F, snapshots: S = 120, seed = 1 }: Synthe
     authorRows.end();
     file.maxBytes.push(largest * 34);
     file.flags.push((died >= S ? 1 : 0) | 4);
-    prediction[i] = died >= S ? fixes + random() : NaN;
+    prediction[i] = died >= S && file.lang[i] <= 5 ? 1 - Math.exp(-(fixes + random()) / 12) : NaN;
   }
 
   const imports = { src: [] as number[], dst: [] as number[], from: [] as number[], to: [] as number[] };

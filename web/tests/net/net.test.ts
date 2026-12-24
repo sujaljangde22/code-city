@@ -55,8 +55,8 @@ describe('parseRepo', () => {
   });
 });
 
-const summary = (owner: string, name: string, sha: string, analysedAt: number): CitySummary => ({
-  owner, name, sha, analysedAt, url: `/cities/${owner}__${name}.bin`, bytes: 1, files: 1, commits: 1, firstCommit: 0, lastCommit: 1,
+const summary = (owner: string, name: string, sha: string, lastCommit: number): CitySummary => ({
+  owner, name, sha, engine: '1', lastCommit, url: `/cities/${owner}__${name}.bin`, bytes: 1, files: 1, commits: 1, firstCommit: 0, analysedAt: 1,
 });
 const respond = (body: unknown, init?: ResponseInit): Response => new Response(JSON.stringify(body), init);
 
@@ -92,24 +92,34 @@ describe('catalog', () => {
 
   it('works from shipped files alone', async () => {
     const api = createApi(() => Promise.resolve(new Response('<!doctype html>')));
-    const catalog = await loadCatalog(api, '/base/', files(respond({ cities: [shipped] })));
+    const catalog = await loadCatalog(api, '/base/', true, files(respond({ cities: [shipped] })));
     expect(catalog).toMatchObject({ online: false, preloaded: 1 });
     expect(catalog.cities[0].url).toBe('/base/cities/a__one.bin');
   });
 
-  it('is empty, not broken, when a host answers with HTML or nothing', async () => {
-    const api = createApi(() => Promise.reject(new TypeError('x')));
-    expect(await loadCatalog(api, '/', files(new Response('<!doctype html>')))).toEqual({ cities: [], preloaded: 0, online: false });
-    expect((await loadCatalog(api, '/', files(null))).cities).toEqual([]);
+  it('asks no server where the site has none', async () => {
+    const asked: string[] = [];
+    const api = createApi((url) => (asked.push(url as string), Promise.resolve(respond({ cities: [] }))));
+    expect(await loadCatalog(api, '/', false, files(respond({ cities: [shipped] })))).toMatchObject({ online: false, preloaded: 1 });
+    expect(asked).toEqual([]);
   });
 
-  it('adds analysed cities, lists each repo once at its newest, and still finds the exact commit', async () => {
+  it('is empty, not broken, when a host answers with HTML or nothing', async () => {
+    const api = createApi(() => Promise.reject(new TypeError('x')));
+    expect(await loadCatalog(api, '/', true, files(new Response('<!doctype html>')))).toEqual({ cities: [], preloaded: 0, online: false });
+    expect((await loadCatalog(api, '/', true, files(null))).cities).toEqual([]);
+  });
+
+  it('adds analysed cities, lists each repo once at its newest commit, and still finds the exact commit', async () => {
     const newer = summary('A', 'One', 'new', 2);
-    const other = summary('b', 'two', 'x', 1);
-    const api = createApi(() => Promise.resolve(respond({ cities: [newer, other, shipped] })));
-    const catalog = await loadCatalog(api, '/', files(respond({ cities: [shipped] })));
+    const second = summary('c', 'three', 'y', 5);
+    const older = summary('c', 'three', 'z', 4);
+    const other = summary('b', 'two', 'x', 9);
+    const api = createApi(() => Promise.resolve(respond({ cities: [other, newer, older, shipped] })));
+    const catalog = await loadCatalog(api, '/', true, files(respond({ cities: [shipped, second] })));
     expect(catalog.online).toBe(true);
-    expect(listCities(catalog).map((c) => c.sha)).toEqual(['new', 'x']);
+    // Shipped cities keep their order and their place, whichever copy is newer.
+    expect(listCities(catalog).map((c) => c.sha)).toEqual(['new', 'y', 'x']);
     expect(findCity(catalog, { owner: 'a', name: 'one' })?.sha).toBe('new');
     expect(findCity(catalog, { owner: 'a', name: 'one' }, 'old')?.sha).toBe('old');
     expect(findCity(catalog, { owner: 'a', name: 'nope' })).toBeNull();

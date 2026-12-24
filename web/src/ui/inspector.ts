@@ -1,7 +1,7 @@
 import type { App } from '../app/app';
-import { formatDate, formatInt, plural } from '../app/format';
+import { formatChance, formatDate, formatInt, plural } from '../app/format';
 import { isParsed, languageName } from '../app/languages';
-import { CouplingKind, type CityModel, type CouplingRow } from '../app/model';
+import { CouplingKind, type CityModel } from '../app/model';
 import { effect, signal } from '../app/signal';
 import { repoUrl } from '../net/repoUrl';
 import { h, replaceChildren, setAttribute, setText, svg, uniqueId } from './dom';
@@ -19,14 +19,25 @@ export function createInspector(app: App): HTMLElement {
   const github = h('a', { class: 'link', target: '_blank', rel: 'noopener' }, githubLabel, icon('external'));
   const facts = createFacts();
   const history = createSparkline(app);
-  const prediction = h('div', { class: 'inspector__section', hidden: true });
+  const prediction = h('section', { class: 'inspector__section', hidden: true });
+  const ahead = h('p', { class: 'inspector__note' });
   const authors = h('div', { class: 'inspector__section' });
   const select = (file: number): void => {
     app.select(file, { focus: true });
     fileName.focus();
   };
-  const hidden = createFileList('Hidden coupling', select, 'hidden');
-  const unknown = createFileList('Change together, reason unknown', select);
+  const hidden = createFileList(
+    'Hidden coupling',
+    select,
+    'hidden',
+    'These files often change in the same commits as this one, with no direct import between them.',
+  );
+  const unknown = createFileList(
+    'Also change together',
+    select,
+    null,
+    'Imports are not read for this file or for the other one, so there may be a link between them that is not shown.',
+  );
   const imports = createFileList('Imports', select, 'out');
   const importers = createFileList('Imported by', select, 'in');
   const parsedNote = h('p', { class: 'inspector__note' });
@@ -76,16 +87,14 @@ export function createInspector(app: App): HTMLElement {
     root.hidden = model === null || file === null || app.screen.value.kind !== 'exploring';
     if (!model || file === null) return;
     body.scrollTop = 0;
-    replaceChildren(prediction, ...predictionContent(model, file));
+    replaceChildren(prediction, ...predictionContent(model, file, ahead));
     prediction.hidden = prediction.childElementCount === 0;
     replaceChildren(authors, ...authorsContent(model, file));
 
     const couplings = model.couplings(file);
-    hidden.show(model, couplings.filter((c) => c.kind === CouplingKind.Hidden).map((c) => ({ file: c.file, note: couplingNote(c) })));
-    unknown.show(
-      model,
-      couplings.filter((c) => c.kind === CouplingKind.Unknown).map((c) => ({ file: c.file, note: couplingNote(c, model, file) })),
-    );
+    const ofKind = (kind: number): Related[] => couplings.filter((c) => c.kind === kind).map((c) => ({ file: c.file, note: togetherNote(c.together) }));
+    hidden.show(model, ofKind(CouplingKind.Hidden));
+    unknown.show(model, ofKind(CouplingKind.Unknown));
     const lang = model.city.files.lang[file];
     setText(
       parsedNote,
@@ -105,6 +114,8 @@ export function createInspector(app: App): HTMLElement {
     setText(directory, path.slice(0, slash) || 'Top level');
     setText(fileName, path.slice(slash));
     fileName.title = path;
+
+    ahead.hidden = snapshot === model.lastSnapshot;
 
     const others = model.otherPaths(file, snapshot);
     former.hidden = others.length === 0;
@@ -128,7 +139,7 @@ export function createInspector(app: App): HTMLElement {
     const together = new Map(model.couplings(file).map((c) => [c.file, c.together]));
     const related = (other: number): Related => {
       const times = together.get(other);
-      return { file: other, note: times === undefined ? '' : `changed together ${plural(times, 'time')}` };
+      return { file: other, note: times === undefined ? '' : togetherNote(times) };
     };
     imports.show(model, model.importsOf(file, snapshot).map(related), snapshot);
     importers.show(model, model.importersOf(file, snapshot).map(related), snapshot);
@@ -144,11 +155,7 @@ function absence(model: CityModel, life: { from: number; to: number } | null, sn
   return 'Deleted at this date, and brought back later.';
 }
 
-function couplingNote({ together }: CouplingRow, model?: CityModel, file?: number): string {
-  const times = `changed together ${plural(together, 'time')}`;
-  if (!model || file === undefined) return `${times}, no import between them`;
-  return `${times}. Imports are not read for at least one of the two, so there may be one`;
-}
+const togetherNote = (times: number): string => `changed together ${plural(times, 'time')}`;
 
 function createFacts() {
   const rows = {
@@ -177,48 +184,66 @@ function createFacts() {
       setText(values.commits, formatInt(activity.commits));
       setText(values.churn, formatInt(activity.churn));
       setText(values.fixes, formatInt(activity.fixes));
-      values.fixes.parentElement!.classList.toggle('is-burning', activity.fixes > 0);
+      values.fixes.parentElement!.classList.toggle('has-fixes', activity.fixes > 0);
     },
   };
 }
 
-function predictionContent(model: CityModel, file: number): HTMLElement[] {
-  const result = model.prediction(file);
+/** What the shipped model scored in docs/MODEL_CARD.md, on repos it had never seen, next to sorting by commits. */
+const TESTED: Record<string, { repos: number; hits: number; sorted: number }> = {
+  'gradient-boosting-v1': { repos: 10, hits: 12, sorted: 11 },
+};
+
+/** `ahead` is filled here and shown by the caller, because it depends on the timeline. */
+function predictionContent(model: CityModel, file: number, ahead: HTMLElement): HTMLElement[] {
   const meta = model.city.meta.prediction;
-  if (!result || !meta) return [];
+  if (!meta || !model.city.prediction) return [];
+  const heading = h('h3', {}, 'Fix prediction');
+  const result = model.prediction(file);
+  if (!result) {
+    return [heading, h('details', { class: 'inspector__more' }, h('summary', {}, 'No score for this file'), h('p', {}, whyUnscored(model, file)))];
+  }
   const months = Math.round(meta.horizonDays / 30);
+  const cutoff = formatDate(meta.cutoff);
+  const tested = TESTED[meta.model];
+  setText(ahead, `This looks ahead from ${cutoff}, the last commit, and not from the date on the timeline.`);
   return [
-    h('h3', {}, 'Fix prediction'),
+    heading,
+    ...(meta.withinTestedRange
+      ? []
+      : [h('p', { class: 'inspector__caution' }, icon('warning'), h('span', {}, 'A guess at best: the model was only tested on larger or busier repos than this one.'))]),
     h(
       'p',
       { class: 'inspector__rank' },
       h('strong', {}, `${formatInt(result.rank)}${ordinal(result.rank)}`),
-      ` most likely of ${formatInt(result.scored)} files`,
+      ` of ${plural(result.scored, 'source file')}, most likely first`,
     ),
-    h('p', { class: 'inspector__note' }, `by “${meta.model}”, as of ${formatDate(meta.cutoff)}`),
+    h('p', { class: 'inspector__chance' }, `The model puts the chance that a bug fix touches it within ${months} months of ${cutoff} at ${formatChance(result.score)}.`),
+    ahead,
     h(
       'details',
       { class: 'inspector__more' },
       h('summary', {}, 'What this means'),
-      h(
-        'p',
-        {},
-        `Files are ranked by how likely they are to get a bug-fix commit within ${months} months of that date. This one scores ${formatScore(result.score)}.${SIMPLE_RULES[meta.model] ?? ''}`,
-      ),
-      h('p', {}, 'It has only seen past commits. It does not know of any actual bug, and it says nothing about the people who wrote the file.'),
-      meta.inTrainingSet && h('p', {}, 'This repo was part of the training data, so its ranking looks better than it would on a new repo.'),
+      h('p', {}, '“Touched by a bug fix” is not “contains a bug”. A fix can also change settings, types or the code that calls the broken part, and a bug that nobody fixes is never counted.'),
+      tested
+        ? h(
+            'p',
+            {},
+            `How good is it? On ${tested.repos} repos it had never seen, on average ${tested.hits} of its top 20 files got a fix in time. Taking the 20 files with the most commits instead got ${tested.sorted}, so it is only slightly better than counting commits.`,
+          )
+        : h('p', {}, `The model is called “${meta.model}”. This page has no test results for it.`),
+      h('p', {}, 'It sees numbers such as size, past changes and past fixes. It does not read the code, and it says nothing about the people who wrote it. The chance is rough and tends to be a little low.'),
+      meta.inTrainingSet && h('p', {}, 'This repo was part of its training data, so the ranking looks better here than it would on a new repo.'),
     ),
   ];
 }
 
-/** Baselines ship when they are as good as a trained model; the reader should know that nothing was learned. */
-const SIMPLE_RULES: Record<string, string> = {
-  'most-changed-files': ' It is a simple rule, not a trained model: the more commits a file has had, the higher it ranks.',
-  'largest-files': ' It is a simple rule, not a trained model: the more lines a file has, the higher it ranks.',
-};
-
-/** Trained models score from 0 to 1; rules score by a count. */
-const formatScore = (score: number): string => (score <= 1 ? score.toFixed(2) : formatInt(Math.round(score)));
+function whyUnscored(model: CityModel, file: number): string {
+  const { flags, lang } = model.city.files;
+  if ((flags[file] & 1) === 0) return 'It was deleted before the last commit, so there is nothing left to predict.';
+  if (!isParsed(lang[file])) return 'Only Python, JavaScript and TypeScript files are scored. The model was never trained or tested on anything else.';
+  return 'Test files are not scored. The model ranks the code that ships, and was never trained or tested on tests.';
+}
 
 function ordinal(n: number): string {
   if (n % 100 >= 11 && n % 100 <= 13) return 'th';
@@ -245,11 +270,11 @@ function authorsContent(model: CityModel, file: number): HTMLElement[] {
 interface Related { file: number; note: string }
 
 /** A titled list of files that can be walked to. Long lists open on request; an empty one is not shown. */
-function createFileList(title: string, select: (file: number) => void, link: 'out' | 'in' | 'hidden' | null = null) {
+function createFileList(title: string, select: (file: number) => void, link: 'out' | 'in' | 'hidden' | null = null, explanation = '') {
   const heading = h('h3', { id: uniqueId('files') });
   const list = h('ul', { class: 'files', 'aria-labelledby': heading.id });
   const more = h('button', { class: 'link', type: 'button' });
-  const element = h('section', { class: 'inspector__section', 'data-link': link, hidden: true }, heading, list, more);
+  const element = h('section', { class: 'inspector__section', 'data-link': link, hidden: true }, heading, explanation !== '' && h('p', { class: 'inspector__explains' }, explanation), list, more);
   let shown = '';
   return {
     element,

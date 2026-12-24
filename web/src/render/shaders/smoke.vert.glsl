@@ -4,6 +4,7 @@
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
 uniform vec3 cameraPosition;
+uniform float uSmoke;        // 0 = the past, 1 = the snapshot the prediction was made at
 in vec4 position;            // quad corner, particle index, unused
 in vec4 aRect;
 in ivec3 aFire;              // rank, file, district
@@ -19,9 +20,7 @@ const float PUFFS = 26.0;
 
 void main() {
   Building b = buildingAt(aFire.y, aFire.z);
-  // The prediction was made at the last snapshot and says nothing about earlier ones.
-  float now = smoothstep(float(uSnapshots) - 2.6, float(uSnapshots) - 1.2, uTime + step(float(uSnapshots), 1.5) * 2.0);
-  float alpha = now * b.presence * aStrength;
+  float alpha = uSmoke * b.presence * aStrength;
   if (alpha < 0.01 || b.height <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   uint seed = buildingSeed(aFire.y);
   float period = 17.0;

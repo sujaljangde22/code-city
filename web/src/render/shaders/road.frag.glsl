@@ -25,9 +25,14 @@ void main() {
   float comet = pow(head, 5.0) * smoothstep(1.0, 0.97 - w, head);
   comet = mix(comet, 0.155, smoothstep(0.2, 0.7, w));
   vec3 tint = vIncoming > 0.5 ? INCOMING : OUTGOING;
-  vec3 color = tint * (0.55 * edge + 3.4 * comet * edge * edge) + vec3(0.7) * comet * pow(edge, 4.0);
-  // Faint up close, where it would clutter; clearer from afar, where buildings hide most streets.
-  float strength = uHidden > 0.5 ? mix(0.09, 0.42, smoothstep(250.0, 1300.0, distance(cameraPosition, vWorld))) : 1.0;
+  vec3 color = tint * (0.30 * edge + 3.4 * comet * edge * edge) + vec3(0.7) * comet * pow(edge, 4.0);
+  float strength = 1.0;
+  if (uHidden > 0.5) {
+    // Behind buildings a road is a row of dots: none up close, where it would look like a line drawn on a facade, and
+    // clearer from afar, where buildings hide most streets.
+    float dots = stripes(vAlong / 9.0, 0.0, 0.4, fwidth(vAlong) / 9.0);
+    strength = 0.7 * dots * smoothstep(180.0, 1300.0, distance(cameraPosition, vWorld));
+  }
   float air = fogTransmittance(cameraPosition, vWorld);
   outColor = vec4(color * strength * vShown * grown * uFocus * mix(0.4, 1.0, air), 0.0);
 }

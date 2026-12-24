@@ -61,11 +61,10 @@ export function planFlyover(scene: FlyoverScene): Key[] {
   const { buildings, width, depth } = layout;
   const reach = Math.max(180, Math.hypot(width, depth) / 2);
   const keys: Key[] = [];
-  let clock = 0;
+  const speeds: number[] = [];
   const at = (eye: Vector3, target: Vector3, speed: number, fov = FOV): void => {
-    const last = keys.at(-1);
-    if (last) clock += Math.max(0.9, last.eye.distanceTo(eye) / speed);
-    keys.push({ time: clock, eye: eye.clone(), target: target.clone(), fov });
+    keys.push({ time: 0, eye: eye.clone(), target: target.clone(), fov });
+    speeds.push(speed);
   };
 
   let hero = 0;
@@ -95,8 +94,8 @@ export function planFlyover(scene: FlyoverScene): Key[] {
     const side = new Vector3(-along.z, 0, along.x);
     const middle = new Vector3(0, tallest * 0.28, 0);
     at(entry(reach * 1.55, 26 + reach * 0.05).addScaledVector(side, reach * 0.75), middle, 1, 38);
-    at(entry(reach * 1.25, 30 + reach * 0.07).addScaledVector(side, reach * 0.30), middle, reach * 0.12, 40);
-    at(entry(reach * 0.75, 34 + tallest * 0.5), ahead(length * 0.3, tallest * 0.12), reach * 0.16, 44);
+    at(entry(reach * 1.25, 30 + reach * 0.07).addScaledVector(side, reach * 0.30), middle, reach * 0.17, 40);
+    at(entry(reach * 0.75, 34 + tallest * 0.5), ahead(length * 0.3, tallest * 0.12), reach * 0.21, 44);
     at(entry(90, 40 + tallest * 0.22), ahead(length * 0.5, 8), 62, 50);
     const dive = Math.min(length, 520);
     at(ahead(12, 13), ahead(110, 13), 46, 58);
@@ -124,17 +123,23 @@ export function planFlyover(scene: FlyoverScene): Key[] {
   at(outward(reach * 1.25, reach * 0.52, 0.4), heart, reach * 0.15, 43);
   at(outward(reach * 1.62, reach * 0.66, 0.6), heart, reach * 0.1, 42);
 
-  liftClear(keys, scene);
+  liftClear(keys, speeds, scene);
   return keys;
 }
 
 const scratchPose = { eye: new Vector3(), target: new Vector3() };
 
+/** Give every stretch the time its length needs at the speed asked for the key it leads to. */
+function schedule(keys: Key[], speeds: readonly number[]): void {
+  for (let i = 1; i < keys.length; i++) keys[i].time = keys[i - 1].time + Math.max(0.9, keys[i - 1].eye.distanceTo(keys[i].eye) / speeds[i]);
+}
+
 /** Raise keys until the path between them clears every roof. Streets are clear by construction. */
-function liftClear(keys: Key[], { grid, layout, height }: FlyoverScene): void {
+function liftClear(keys: Key[], speeds: readonly number[], { grid, layout, height }: FlyoverScene): void {
   const scratch = new Uint32Array(128);
-  const duration = keys[keys.length - 1].time;
   for (let round = 0; round < 10; round++) {
+    schedule(keys, speeds); // a lifted path is a longer one
+    const duration = keys[keys.length - 1].time;
     const lift = new Float64Array(keys.length);
     for (let t = 0; t <= duration; t += 0.12) {
       const i = sampleKeys(keys, t, scratchPose.eye, scratchPose.target);

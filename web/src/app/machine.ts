@@ -6,8 +6,8 @@ import type { RepoRef } from '../net/repoUrl';
 export const STAGES = ['queued', 'clone', 'history', 'sizes', 'parse', 'coupling', 'predict', 'encode'] as const;
 export type Stage = (typeof STAGES)[number];
 
-/** One stored city: enough to fetch it. */
-export interface CityRef extends RepoRef { sha: string; url: string }
+/** One stored city: enough to fetch it. Lists also say which engine version made it. */
+export interface CityRef extends RepoRef { sha: string; url: string; engine?: string }
 
 export interface Failure extends JobFailure {
   repo: RepoRef;
@@ -61,8 +61,8 @@ export function advance(state: Building, event: JobEvent): Building {
   switch (event.type) {
     case 'progress':
       return { ...state, stage: toStage(event.stage, state.stage), progress: clamp01(event.progress), message: event.message };
-    case 'retry':
-      return { ...state, attempt: event.attempt, stage: 'queued', progress: 0, message: '', raised: 0, districts: 0 };
+    case 'retry': // The next attempt starts over, but the server never reports less progress than before.
+      return { ...state, attempt: event.attempt, stage: 'queued', message: '', raised: 0, districts: 0 };
     case 'connection':
       return { ...state, connection: event.connection };
     case 'skeleton':

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { encodeCity } from '../../bench/encode';
 import { syntheticCity } from '../../bench/synthetic';
 import { decodeCity } from '../../src/data/decode';
-import { expandState, findFires, findSmokes, heightAt, MAX_FIRES, stateShape } from '../../src/data/state';
+import { expandState, findFires, findSmokes, fireAt, heightAt, isSource, MAX_FIRES, MAX_SMOKES, smokeShown, stateShape } from '../../src/data/state';
 import { heightOf } from '../../src/layout/scale';
 import type { City } from '../../src/types';
 
@@ -27,8 +27,7 @@ describe('expandState', () => {
     expect(heightAt(row(4)[1])).toBeCloseTo(heightOf(0)); // an empty file still stands
   });
 
-  it('accumulates fixes and lets lights go out', () => {
-    expect(row(1).map((t) => t >>> 24)).toEqual([0, 1, 3]);
+  it('lets lights go out', () => {
     const lit = row(1).map((t) => (t >>> 16) & 0xff);
     expect(lit[1]).toBeGreaterThan(lit[2]); // 4 commits, then 2 after a long pause
     expect(row(0).map((t) => (t >>> 16) & 0xff)).toEqual([0, 0, 0]);
@@ -61,34 +60,105 @@ describe('the state texture', () => {
   });
 });
 
-describe('fires and smoke', () => {
-  const city = syntheticCity({ files: 2000, snapshots: 40, seed: 3 });
-  const table = expand(city);
-  const fires = findFires(city, table);
-  const fixesAt = (f: number, s: number): number => {
-    let sum = 0;
-    for (let h = city.heat.offsets[f]; h < city.heat.offsets[f + 1] && city.heat.snap[h] <= s; h++) sum += city.heat.fixes[h];
-    return sum;
+/** Source files, tests, a changelog and what else a repository holds, all standing for three snapshots. */
+function town(rows: { lang: number; test?: boolean; fixes?: [number, number, number]; score?: number; dead?: boolean }[]) {
+  const S = 3;
+  const heat = rows.map((r) => r.fixes ?? [0, 0, 0]);
+  const table = new Uint32Array(rows.length * S).fill(1000);
+  rows.forEach((r, i) => r.dead && (table[i * S + 2] = 0));
+  const offsets = Uint32Array.from({ length: rows.length + 1 }, (_, i) => i * S);
+  const city = {
+    fileCount: rows.length,
+    snapshotCount: S,
+    files: {
+      lang: Uint8Array.from(rows, (r) => r.lang),
+      flags: Uint8Array.from(rows, (r) => (r.dead ? 0 : 1) | (r.test ? 2 : 0)),
+    } as City['files'],
+    heat: {
+      offsets, snap: Uint8Array.from(rows.flatMap(() => [0, 1, 2])), churn: new Uint32Array(rows.length * S),
+      commits: new Uint16Array(rows.length * S), fixes: Uint16Array.from(heat.flat()),
+    },
+    prediction: Float32Array.from(rows, (r) => r.score ?? NaN),
   };
+  const fires = findFires(city, table);
+  const burning = (s: number): number[] => [...table.keys()].filter((i) => i % S === s && fireAt(table[i]) > 0).map((i) => (i - s) / S);
+  return { city, fires, burning, heat: (file: number, s: number): number => fireAt(table[file * S + s]) };
+}
+const quiet = Array.from({ length: 20 }, () => ({ lang: 1 }));
 
-  it('burns only the living leaders by real fixes, at every snapshot', () => {
+describe('fire', () => {
+  it('burns source code, never tests, changelogs or anything else that fixes merely touch', () => {
+    const { fires, burning } = town([
+      { lang: 15, fixes: [90, 90, 90] }, { lang: 1, test: true, fixes: [50, 50, 50] }, { lang: 16, fixes: [40, 0, 0] },
+      { lang: 1, fixes: [3, 1, 1] }, ...quiet,
+    ]);
+    expect([...fires]).toEqual([3]);
+    expect(burning(2)).toEqual([3]);
+    expect(town([{ lang: 15, fixes: [90, 0, 0] }, { lang: 1, test: true, fixes: [9, 0, 0] }]).fires).toHaveLength(0);
+  });
+
+  it('counts fixes so far, needs three, and stops when the file is gone', () => {
+    const { burning, heat } = town([{ lang: 3, fixes: [2, 1, 9], dead: true }, { lang: 5, fixes: [0, 0, 2] }, ...quiet]);
+    expect([burning(0), burning(1), burning(2)]).toEqual([[], [0], []]);
+    expect(heat(0, 1)).toBe(1);
+  });
+
+  it('is the tenth of living source files with most fixes, and a tie at the limit burns nowhere', () => {
+    const rows = [9, 8, 7, 7].map((n) => ({ lang: 2, fixes: [n, 0, 0] as [number, number, number] }));
+    expect(town([...rows, ...quiet.slice(0, 16)]).burning(0)).toEqual([0, 1]); // 2 of 20
+    expect(town([...rows, ...quiet]).burning(0)).toEqual([0, 1]); // 3 of 24, but the third is a tie
+  });
+
+  it('never exceeds its limit in a large city, and always takes the leaders', () => {
+    const city = syntheticCity({ files: 2000, snapshots: 40, seed: 3 });
+    const table = expand(city);
+    findFires(city, table);
+    const fixesAt = (f: number, s: number): number => {
+      let sum = 0;
+      for (let h = city.heat.offsets[f]; h < city.heat.offsets[f + 1] && city.heat.snap[h] <= s; h++) sum += city.heat.fixes[h];
+      return sum;
+    };
     for (const s of [5, 20, 39]) {
-      const burning = [...fires.files].filter((_, i) => fires.intensity[i * 40 + s] > 0);
-      expect(burning.length).toBeLessThanOrEqual(MAX_FIRES);
-      const weakest = Math.min(...burning.map((f) => fixesAt(f, s)));
-      for (const f of burning) expect(heightAt(table[f * 40 + s])).toBeGreaterThan(0);
-      for (let f = 0; f < 2000; f++) {
-        if (heightAt(table[f * 40 + s]) > 0 && fixesAt(f, s) > weakest) expect(burning).toContain(f);
+      const files = Array.from({ length: 2000 }, (_, f) => f);
+      const burning = new Set(files.filter((f) => fireAt(table[f * 40 + s]) > 0));
+      expect(burning.size).toBeLessThanOrEqual(MAX_FIRES);
+      const weakest = Math.min(...[...burning].map((f) => fixesAt(f, s)));
+      for (const f of files) {
+        if (heightAt(table[f * 40 + s]) > 0 && isSource(city.files, f) && fixesAt(f, s) > weakest) expect(burning).toContain(f);
       }
     }
   });
+});
 
-  it('smokes the top of the ranking, and nothing without a prediction', () => {
+describe('smoke', () => {
+  it('marks source files with a fix more likely than not, as strongly as the score says', () => {
+    const { city } = town([
+      { lang: 1, score: 0.84 }, { lang: 1, score: 0.49 }, { lang: 4, score: 0.5 }, { lang: 1 }, { lang: 1, score: 0.9, dead: true },
+      { lang: 15, score: 0.9 }, { lang: 1, test: true, score: 0.9 },
+    ]);
     const smokes = findSmokes(city);
-    expect(smokes.files).toHaveLength(20);
-    expect(smokes.strength[0]).toBe(1);
-    expect(city.prediction![smokes.files[0]]).toBe(Math.max(...city.prediction!.filter((v) => !Number.isNaN(v))));
+    expect([...smokes.files]).toEqual([0, 2]);
+    expect(smokes.strength[0]).toBeCloseTo(0.84);
+    expect(smokes.strength[1]).toBeCloseTo(0.5);
+  });
+
+  it('leaves a quiet project alone, and a city without a prediction', () => {
+    const { city } = town([0.1, 0.04, 0.03, 0.02].map((score) => ({ lang: 2, score })));
+    expect(findSmokes(city).files).toHaveLength(0);
     expect(findSmokes({ ...city, prediction: null }).files).toHaveLength(0);
+  });
+
+  it('marks no more than the 20 files its precision was measured on, the highest first', () => {
+    const { city } = town(Array.from({ length: 40 }, (_, i) => ({ lang: 1, score: 0.5 + i / 100 })));
+    const { files } = findSmokes(city);
+    expect([...files]).toEqual(Array.from({ length: MAX_SMOKES }, (_, r) => 39 - r));
+  });
+
+  it('belongs to the last snapshot', () => {
+    expect([0, 60, 118, 118.5].map((t) => smokeShown(t, 120))).toEqual([0, 0, 0, 0]);
+    expect(smokeShown(118.8, 120)).toBeGreaterThan(0);
+    expect(smokeShown(119, 120)).toBe(1);
+    expect(smokeShown(0, 1)).toBe(1);
   });
 });
 

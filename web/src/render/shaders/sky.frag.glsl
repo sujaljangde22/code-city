@@ -56,12 +56,10 @@ void main() {
   float toMoon = max(dot(dir, uMoonDir), 0.0);
   color = mix(color, vec3(0.010, 0.020, 0.026) + vec3(0.05, 0.065, 0.075) * pow(toMoon, 14.0), cloud * 0.55);
 
-  // Moon: a disc with maria and a soft limb.
-  float away = acos(clamp(dot(dir, uMoonDir), -1.0, 1.0));
-  float radius = 0.0125;
-  if (away < radius * 1.2) {
-    vec3 side = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0)));
-    vec2 q = vec2(dot(dir, side), dot(dir, cross(side, uMoonDir))) / radius;
+  // Moon: a disc with maria and a soft limb. Laid out on the screen, because a wide view would stretch it to an egg.
+  vec3 moon = uMoonDir * mat3(uInverseView);
+  vec2 q = (p + moon.xy / moon.z) / 0.0125;
+  if (moon.z < 0.0 && dot(q, q) < 1.44) {
     float disc = 1.0 - smoothstep(0.94, 1.02, length(q));
     float maria = 0.62 + 0.55 * smoothstep(0.35, 0.65, fbm(q * 1.7 + 3.0));
     color = mix(color, vec3(1.9, 1.85, 1.65) * maria * (0.75 + 0.25 * sqrt(max(0.0, 1.0 - dot(q, q)))), disc * (1.0 - cloud * 0.5));

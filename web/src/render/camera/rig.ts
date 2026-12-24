@@ -30,7 +30,7 @@ export class Rig {
   private readonly lastReported = new Pose();
   private sinceReport = 0;
   private moved = false;
-  private districts: Float32Array = new Float32Array(0);
+  private world: WalkWorld | null = null;
   reducedMotion = false;
 
   constructor(private readonly camera: PerspectiveCamera, private readonly events: RigEvents, private readonly report: () => void) {}
@@ -46,7 +46,7 @@ export class Rig {
   setCity(bounds: Bounds, world: WalkWorld, keep: boolean, aspect: number): void {
     this.orbit.setBounds(bounds);
     this.walk.setWorld(world);
-    this.districts = world.districts;
+    this.world = world;
     if (keep) return;
     this.endShot();
     this.changeMode('orbit');
@@ -72,7 +72,7 @@ export class Rig {
       const { target } = this.orbit;
       this.camera.getWorldDirection(this.forward);
       const heading = Math.atan2(-this.forward.x, -this.forward.z);
-      const entry = streetEntry(this.districts, target.x, target.z, heading);
+      const entry = this.world ? streetEntry(this.world, target.x, target.z, heading) : { x: target.x, z: target.z, yaw: heading };
       this.walk.place(entry.x, entry.z, entry.yaw, 0.1);
     } else {
       // Rise from where the walker stood, still looking the same way.
@@ -122,10 +122,10 @@ export class Rig {
     if (!animate) this.update(0);
   }
 
-  focus(target: Vector3, distance: number): void {
+  focus(target: Vector3, distance: number, yaw: number): void {
     this.endShot();
     if (this.current === 'walk') return;
-    this.orbit.focus(target, distance);
+    this.orbit.focus(target, distance, yaw);
     if (this.reducedMotion) this.orbit.settle();
   }
 

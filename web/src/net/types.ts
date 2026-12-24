@@ -4,6 +4,8 @@ export interface CitySummary {
   owner: string;
   name: string;
   sha: string;
+  /** Version of the engine that made it. */
+  engine: string;
   url: string;
   bytes: number;
   files: number;

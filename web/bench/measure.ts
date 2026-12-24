@@ -1,20 +1,28 @@
 /** Measurements taken inside the page. */
 import { decodeCity } from '../src/data/decode';
 import type { CityView } from '../src/render/CityView';
+import { isSoftware } from '../src/render/quality';
 import type { City } from '../src/types';
 import { encodeCity } from './encode';
 import { syntheticCity } from './synthetic';
 
-export type Scenario = 'orbit' | 'playback' | 'walk' | 'pick' | 'everything';
+export const SCENARIOS = ['orbit', 'playback', 'walk', 'pick', 'everything'] as const;
+export type Scenario = (typeof SCENARIOS)[number];
 export interface Sample {
   scenario: Scenario;
   frameMedian: number;
   frameP95: number;
-  gpuMedian: number | null;
-  gpuP95: number | null;
   drawCalls: number;
   triangles: number;
   picks: number;
+}
+export interface Paced {
+  scenario: Scenario;
+  frames: number;
+  intervalMedian: number;
+  intervalP95: number;
+  /** Frames that came at least half a display period late. */
+  late: number;
 }
 export interface Load {
   files: number;
@@ -29,9 +37,23 @@ export interface Load {
 }
 
 const TIER = 3;
-const WARM_UP = 10;
+/**
+ * A GPU lowers its clock within milliseconds of having nothing to do, and needs dozens of frames to come back. The same
+ * frame then takes up to twice as long, so every turn of a scenario starts with frames that are drawn but not counted.
+ */
+const WARM_UP = 60;
 const STEP = 1 / 60; // seconds of city time per frame, however long the frame takes
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** Lets fences and events through without giving the GPU time to rest, which a timer would. */
+const yieldNow = (): Promise<void> => new Promise((resolve) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => {
+    port1.close();
+    resolve();
+  };
+  port2.postMessage(null);
+});
+const nextFrame = (): Promise<number> => new Promise((resolve) => requestAnimationFrame(resolve));
 const quantile = (sorted: number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
 
 export class Meter {
@@ -39,13 +61,14 @@ export class Meter {
 
   constructor(private readonly view: CityView, private readonly canvas: HTMLCanvasElement) {}
 
-  describeGpu(): { renderer: string; vendor: string; timer: boolean } {
+  describeGpu(): { renderer: string; vendor: string; software: boolean } {
     const gl = this.canvas.getContext('webgl2')!;
     const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     return {
-      renderer: String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)),
+      renderer,
+      software: isSoftware(renderer),
       vendor: String(gl.getParameter(info ? info.UNMASKED_VENDOR_WEBGL : gl.VENDOR)),
-      timer: gl.getExtension('EXT_disjoint_timer_query_webgl2') !== null,
     };
   }
 
@@ -77,54 +100,93 @@ export class Meter {
     };
   }
 
-  async measureFrames(scenario: Scenario, frames: number): Promise<Sample> {
+  /**
+   * What a frame costs when the GPU is kept busy. The scenarios take turns, so that a change in what else the machine is
+   * doing hits all of them alike.
+   */
+  async measureFrames(rounds: number, frames: number): Promise<Sample[]> {
+    const { view } = this;
+    const results = SCENARIOS.map((scenario) => ({ scenario, times: [] as number[], drawCalls: 0, triangles: 0, picks: 0 }));
+    for (let round = 0; round < rounds; round++) {
+      for (const result of results) {
+        const stop = view.on('hover', () => result.picks++);
+        const finish = await this.prepare(result.scenario);
+        for (let i = -WARM_UP; i < frames; i++) {
+          this.drive(result.scenario, i, Math.max(0, i) / frames);
+          const elapsed = view.step(STEP);
+          await yieldNow();
+          if (i < 0) continue;
+          result.times.push(elapsed);
+          // Not every frame has a shadow or picking pass; report the fullest one.
+          const { drawCalls, triangles } = view.stats();
+          result.drawCalls = Math.max(result.drawCalls, drawCalls);
+          result.triangles = Math.max(result.triangles, triangles);
+        }
+        finish();
+        stop();
+      }
+    }
+    return results.map(({ times, ...rest }) => {
+      times.sort((a, b) => a - b);
+      return { ...rest, frameMedian: quantile(times, 0.5), frameP95: quantile(times, 0.95) };
+    });
+  }
+
+  /** What a visitor gets: the app's own frame loop at the display's rate. Needs a page where nobody took over. */
+  async measurePaced(source: { files: number } | { url: string }, seconds: number): Promise<Paced[]> {
+    this.city = decodeCity('url' in source ? await fetch(source.url).then((r) => r.arrayBuffer()) : encodeCity(syntheticCity(source)));
+    this.view.pinQuality(TIER);
+    await this.view.setCity(this.city);
+    const results: Paced[] = [];
+    for (const scenario of SCENARIOS) {
+      const finish = await this.prepare(scenario, 2500);
+      const intervals: number[] = [];
+      const start = await nextFrame();
+      let last = start;
+      for (let i = 0; last - start < seconds * 1000; i++) {
+        this.drive(scenario, i, Math.min(1, (last - start) / (seconds * 1000)));
+        const now = await nextFrame();
+        intervals.push(now - last);
+        last = now;
+      }
+      finish();
+      intervals.sort((a, b) => a - b);
+      const intervalMedian = quantile(intervals, 0.5);
+      results.push({
+        scenario, frames: intervals.length, intervalMedian, intervalP95: quantile(intervals, 0.95),
+        late: intervals.filter((t) => t > intervalMedian * 1.5).length,
+      });
+    }
+    return results;
+  }
+
+  /** Set the scene, and with `settle` = 0 also draw until every rise, blend and fade has finished. Returns the clean-up. */
+  private async prepare(scenario: Scenario, settle = 0): Promise<() => void> {
     const { view } = this;
     const city = this.city!;
-    const last = city.snapshotCount - 1;
     const all = scenario === 'everything';
     view.select(all ? busiest(city) : null);
     view.setMode(scenario === 'walk' ? 'walk' : 'orbit');
-    view.setTime(last);
+    view.setTime(city.snapshotCount - 1);
     if (scenario !== 'walk') view.overview();
-    // The roads come from the worker; then let every rise, blend and fade finish.
-    await pause(all ? 150 : 0);
-    for (let i = 0; i < 32; i++) view.step(0.1);
-
-    const times: number[] = [];
-    const gpu: number[] = [];
-    let picks = 0;
-    let drawCalls = 0;
-    let triangles = 0;
-    const stop = view.on('hover', () => picks++);
+    await pause(Math.max(settle, all ? 150 : 0)); // the roads come from the worker
+    if (settle === 0) for (let i = 0; i < 32; i++) view.step(0.1);
     if (scenario === 'walk') window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
-    for (let i = 0; i < WARM_UP + frames; i++) {
-      if (scenario === 'orbit' || scenario === 'pick' || all) view.turn(0.02);
-      if (scenario === 'playback' || all) view.setTime((i / (WARM_UP + frames)) * last);
-      if (scenario === 'pick' || all) {
-        const x = innerWidth * (0.3 + 0.4 * Math.abs(Math.sin(i * 0.37)));
-        const y = innerHeight * (0.45 + 0.3 * Math.abs(Math.cos(i * 0.23)));
-        this.canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
-      }
-      const elapsed = view.step(STEP);
-      // Fences and timer queries only report back between two tasks.
-      await pause(0);
-      if (i < WARM_UP) continue;
-      times.push(elapsed);
-      const stats = view.stats();
-      if (stats.gpuMs !== null) gpu.push(stats.gpuMs);
-      // Not every frame has a shadow or picking pass; report the fullest one.
-      drawCalls = Math.max(drawCalls, stats.drawCalls);
-      triangles = Math.max(triangles, stats.triangles);
-    }
-    if (scenario === 'walk') window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
-    this.canvas.dispatchEvent(new PointerEvent('pointerleave'));
-    stop();
-    times.sort((a, b) => a - b);
-    gpu.sort((a, b) => a - b);
-    return {
-      scenario, frameMedian: quantile(times, 0.5), frameP95: quantile(times, 0.95),
-      gpuMedian: gpu.length > 0 ? quantile(gpu, 0.5) : null, gpuP95: gpu.length > 0 ? quantile(gpu, 0.95) : null, drawCalls, triangles, picks,
+    return () => {
+      if (scenario === 'walk') window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
+      this.canvas.dispatchEvent(new PointerEvent('pointerleave'));
     };
+  }
+
+  /** What happens before frame `i`, with `progress` 0..1 through the measurement. */
+  private drive(scenario: Scenario, i: number, progress: number): void {
+    const all = scenario === 'everything';
+    if (scenario === 'orbit' || scenario === 'pick' || all) this.view.turn(0.02);
+    if (scenario === 'playback' || all) this.view.setTime(progress * (this.city!.snapshotCount - 1));
+    if (scenario !== 'pick' && !all) return;
+    const x = innerWidth * (0.3 + 0.4 * Math.abs(Math.sin(i * 0.37)));
+    const y = innerHeight * (0.45 + 0.3 * Math.abs(Math.cos(i * 0.23)));
+    this.canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
   }
 }
 

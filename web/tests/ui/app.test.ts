@@ -9,7 +9,7 @@ import { StubCityView } from './StubCityView';
 import { day, TEST_SHA, testCity } from './city';
 
 const flask: CitySummary = {
-  owner: 'pallets', name: 'flask', sha: TEST_SHA, url: '/cities/pallets__flask.bin', bytes: 1, files: 2, commits: 9,
+  owner: 'pallets', name: 'flask', sha: TEST_SHA, engine: 'test', url: '/cities/pallets__flask.bin', bytes: 1, files: 2, commits: 9,
   firstCommit: 0, lastCommit: 1, analysedAt: 1,
 };
 const full = testCity({
@@ -38,26 +38,28 @@ class Source extends EventTarget {
 /** Lets promise chains and zero timers run. */
 const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 20));
 
-async function start(options: { hash?: string; online?: boolean; walk?: boolean; api?: Partial<Api>; shipped?: CitySummary[] } = {}) {
+async function start(options: { hash?: string; online?: boolean; live?: boolean; walk?: boolean; api?: Partial<Api>; shipped?: CitySummary[]; city?: City; software?: boolean } = {}) {
   window.history.replaceState(null, '', `/${options.hash ?? ''}`);
   vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ cities: options.shipped ?? [flask] }))));
   const view = new StubCityView();
+  view.software = options.software ?? false;
   const api: Api = {
     createJob: () => Promise.resolve(queued),
     job: () => Promise.resolve(queued),
     cities: () => (options.online === false ? Promise.reject(new ApiError('network', 'x')) : Promise.resolve([])),
     city: () => Promise.resolve(null),
     binary: (url) => (url.startsWith('/api/cities/') ? Promise.reject(new ApiError('not_found', 'x', 404)) : Promise.resolve(new TextEncoder().encode(url).buffer)),
-    cityUrl: (repo, sha) => `/api/cities/${repo.owner}/${repo.name}/${sha}.bin`,
+    cityUrl: (repo, sha, engine) => `/api/cities/${repo.owner}/${repo.name}/${sha}.bin${engine === undefined ? '' : `?engine=${engine}`}`,
     eventsUrl: (id) => `/api/jobs/${id}/events`,
     ...options.api,
   };
   const app = new App({
     api,
     view: Promise.resolve(view),
-    decodeCity: (buffer) => (new TextDecoder().decode(buffer).includes('chunks') ? partial : full),
+    decodeCity: (buffer) => (new TextDecoder().decode(buffer).includes('chunks') ? partial : (options.city ?? full)),
     decodeDistrict: (buffer) => ({ district: Number(new TextDecoder().decode(buffer).slice(-1)) - 1, firstFile: 0, time: full.time }),
     base: '/',
+    live: options.live ?? true,
     reducedMotion: () => true,
     canWalk: () => options.walk ?? true,
     stream: { createSource: () => new Source() as unknown as EventSource },
@@ -68,7 +70,7 @@ async function start(options: { hash?: string; online?: boolean; walk?: boolean;
 }
 
 // happy-dom fires hashchange on pushState and replaceState too. Browsers do not.
-window.addEventListener('hashchange', (event) => event.stopImmediatePropagation());
+window.addEventListener('hashchange', (event) => event instanceof CustomEvent || event.stopImmediatePropagation());
 
 beforeEach(() => {
   window.sessionStorage.clear();
@@ -89,7 +91,7 @@ describe('App', () => {
 
   it('restores date, camera and file from a link', async () => {
     const camera = { mode: 'orbit', position: [1, 2, 3], target: [4, 5, 6] } as const;
-    const hash = encodeShare({ owner: 'pallets', name: 'flask', sha: TEST_SHA, snapshot: 1, date: day('2021-01-01'), camera: { ...camera, position: [1, 2, 3], target: [4, 5, 6] }, file: 'src/b.py' });
+    const hash = encodeShare({ owner: 'pallets', name: 'flask', sha: TEST_SHA, engine: 'test', snapshot: 1, date: day('2021-01-01'), camera: { ...camera, position: [1, 2, 3], target: [4, 5, 6] }, file: 'src/b.py' });
     const { app, view } = await start({ hash });
     expect(app.screen.value.kind).toBe('exploring');
     expect([view.time, view.selected, view.camera]).toEqual([1, 1, camera]);
@@ -101,6 +103,49 @@ describe('App', () => {
     const { app, view } = await start({ hash });
     expect(view.time).toBe(1);
     expect(app.toast.value?.text).toMatch(/commit cdcdcdc.*gone\.py is not in this city/);
+  });
+
+  it('asks for the build a link was made in, and says so when only a newer one is left', async () => {
+    const asked: string[] = [];
+    const link = (engine: string): string =>
+      encodeShare({ owner: 'pallets', name: 'flask', sha: TEST_SHA, engine, snapshot: 1, date: day('2021-01-01'), camera: { mode: 'orbit', position: [1, 2, 3], target: [4, 5, 6] }, file: 'src/b.py' });
+    const binary = (url: string): Promise<ArrayBuffer> => {
+      asked.push(url);
+      return url.includes('engine=gone') ? Promise.reject(new ApiError('not_found', 'x', 404)) : Promise.resolve(new TextEncoder().encode(url).buffer);
+    };
+    await start({ hash: link('older'), api: { binary } });
+    expect(asked.at(-1)).toBe(`/api/cities/pallets/flask/${TEST_SHA}.bin?engine=older`);
+    expect(asked).not.toContain(flask.url); // the list already says that it is another build
+
+    const { app, view } = await start({ hash: link('gone'), api: { binary } });
+    expect(asked.at(-1)).toBe('/cities/pallets__flask.bin');
+    expect([view.time, view.selected, view.camera.position]).toEqual([1, 1, [1, 2, 3]]);
+    expect(app.toast.value?.text).toMatch(/built again by a newer version/);
+  });
+
+  it('explains why a large city is slow without a graphics card, and only then', async () => {
+    const large = testCity({ times: [day('2020-01-01'), day('2021-01-01')], files: Array.from({ length: 1000 }, (_, i) => ({ path: `src/${i}.py` })) });
+    const said = async (city: City, software: boolean): Promise<string | undefined> =>
+      (await start({ hash: '#1/pallets/flask', city, software })).app.toast.value?.text;
+    expect(await said(large, true)).toMatch(/without a graphics card/);
+    expect(await said(large, false)).toBeUndefined();
+    expect(await said(full, true)).toBeUndefined();
+  });
+
+  it('goes back to the overview when the city behind the start page is chosen from the list', async () => {
+    const { view } = await start();
+    window.history.replaceState(null, '', '/#1/pallets/flask');
+    window.dispatchEvent(new CustomEvent('hashchange'));
+    await settle();
+    expect(view.calls).toEqual(['setCity full', 'overview']);
+  });
+
+  it('never asks a server where the site has none', async () => {
+    const cities = vi.fn(() => Promise.resolve([]));
+    const { app } = await start({ live: false, api: { cities } });
+    await app.submit('new/repo');
+    expect(app.inputError.value).toMatch(/has no analysis server/);
+    expect(cities).not.toHaveBeenCalled();
   });
 
   it('does not put a phone on foot', async () => {
@@ -132,15 +177,32 @@ describe('App', () => {
   });
 
   it('drops the partial city and late chunks when an attempt is void', async () => {
-    let release: (buffer: ArrayBuffer) => void = () => undefined;
-    const { app, view } = await start({ shipped: [], api: { binary: () => new Promise((done) => (release = done)) } });
+    const releases: (() => void)[] = [];
+    const binary = (url: string): Promise<ArrayBuffer> => new Promise((done) => releases.push(() => done(new TextEncoder().encode(url).buffer)));
+    const { app, view } = await start({ shipped: [], api: { binary } });
     await app.submit('new/repo');
     Source.last.send('chunk', { seq: 0, kind: 'skeleton', url: '/api/jobs/j1/chunks/0' });
-    Source.last.send('retry', { attempt: 2 });
-    release(new TextEncoder().encode('chunks/0').buffer);
+    releases[0]();
     await settle();
-    expect(view.calls.at(-1)).toBe('clear');
+    Source.last.send('chunk', { seq: 1, kind: 'district', district: 0, url: '/api/jobs/j1/chunks/1' });
+    Source.last.send('retry', { attempt: 2 });
+    releases[1]();
+    await settle();
+    expect(view.calls).toEqual(['setCity partial', 'clear']);
     expect(app.screen.value).toMatchObject({ kind: 'building', attempt: 2, districts: 0 });
+  });
+
+  it('keeps a finished city in the view until the new one has plots, and again after a void attempt', async () => {
+    const { app, view } = await start();
+    await app.submit('new/repo');
+    expect(app.model.value?.repo).toBe('pallets/flask');
+    Source.last.send('chunk', { seq: 0, kind: 'skeleton', url: '/api/jobs/j1/chunks/0' });
+    await settle();
+    expect(app.model.value?.city.partial).toBe(true);
+    Source.last.send('retry', { attempt: 2 });
+    await settle();
+    expect(view.calls).toEqual(['setCity full', 'setCity partial', 'clear', 'setCity full']);
+    expect(app.model.value?.city.partial).toBe(false);
   });
 
   it('turns a failed job into a failure that can be retried', async () => {

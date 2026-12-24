@@ -10,6 +10,7 @@ const scene = world(600);
 const { layout, grid, height } = scene;
 const { width, depth } = layout;
 const walkWorld = { rects: layout.buildings, grid, width, depth, districts: layout.districts, stands: () => true };
+const skyline = Float32Array.from([...layout.buildings.keys()].filter((i) => i % 4 === 0).flatMap((i) => [layout.buildings[i], height(i / 4), layout.buildings[i + 1]]));
 const indoors = (x: number, z: number): boolean => {
   for (let i = 0; i < layout.buildings.length; i += 4) {
     const [cx, cz, hw, hd] = layout.buildings.subarray(i, i + 4);
@@ -23,7 +24,7 @@ describe('WalkController', () => {
     const walk = new WalkController();
     walk.setWorld(walkWorld);
     for (let run = 0; run < 24; run++) {
-      const entry = streetEntry(layout.districts, (run / 24 - 0.5) * width, ((run * 7) % 24 / 24 - 0.5) * depth, run);
+      const entry = streetEntry(walkWorld, (run / 24 - 0.5) * width, ((run * 7) % 24 / 24 - 0.5) * depth, run);
       walk.place(entry.x, entry.z, run * 0.7, 0);
       walk.input.forward = 1;
       walk.input.right = run % 3 - 1;
@@ -38,12 +39,21 @@ describe('WalkController', () => {
   it('starts on a street at eye level', () => {
     const walk = new WalkController();
     walk.setWorld(walkWorld);
-    const entry = streetEntry(layout.districts, 0, 0, 0.3);
+    const entry = streetEntry(walkWorld, 0, 0, 0.3);
     walk.place(entry.x, entry.z, entry.yaw, 0);
     expect(walk.position.x).toBeCloseTo(entry.x);
     expect(walk.position.z).toBeCloseTo(entry.z);
     expect(walk.position.y).toBeGreaterThan(1.6);
     expect(walk.position.y).toBeLessThan(2);
+  });
+
+  it('prefers a street with buildings to a nearer one where nothing stands', () => {
+    const near = (x: number, z: number): number => [...layout.buildings.keys()].filter((i) => i % 4 === 0 && Math.hypot(layout.buildings[i] - x, layout.buildings[i + 1] - z) < 100).length;
+    const east = { ...walkWorld, stands: (file: number) => layout.buildings[file * 4] > width * 0.15 };
+    const from = streetEntry(walkWorld, -width * 0.1, 0, 0);
+    const lively = streetEntry(east, -width * 0.1, 0, 0);
+    expect(near(from.x, from.z)).toBeGreaterThan(0);
+    expect(lively.x).toBeGreaterThan(from.x);
   });
 
   it('covers the same ground at any frame rate', () => {
@@ -58,9 +68,29 @@ describe('WalkController', () => {
 });
 
 describe('OrbitController', () => {
+  it.each([[1.78, 1], [2.4, 1], [0.46, 1.25]])('shows the whole skyline at aspect %f', (aspect, sideways) => {
+    const tower = Float32Array.of(-width * 0.45, 420, depth * 0.4);
+    const orbit = new OrbitController();
+    orbit.setBounds({ width, depth, tallest: 420, skyline: Float32Array.of(...skyline, ...tower) });
+    orbit.overview(aspect);
+    const camera = new PerspectiveCamera(orbit.pose.fov, aspect, 1, 1e5);
+    camera.position.copy(orbit.pose.position);
+    camera.quaternion.copy(orbit.pose.rotation);
+    camera.updateMatrixWorld();
+    const seen = [...skyline.keys()].filter((i) => i % 3 === 0).map((i) => new Vector3().fromArray(skyline, i)).concat(new Vector3().fromArray(tower));
+    let widest = 0;
+    for (const at of seen) {
+      at.project(camera);
+      expect(Math.abs(at.y)).toBeLessThan(1);
+      expect(Math.abs(at.x)).toBeLessThan(sideways);
+      widest = Math.max(widest, Math.abs(at.x) / sideways, Math.abs(at.y));
+    }
+    expect(widest).toBeGreaterThan(0.75); // and no further away than it needs to be
+  });
+
   it('stays above ground, inside its limits and over the city', () => {
     const orbit = new OrbitController();
-    orbit.setBounds({ width, depth, tallest: 80 });
+    orbit.setBounds({ width, depth, tallest: 80, skyline });
     orbit.overview(1.6);
     for (let i = 0; i < 400; i++) {
       orbit.turn(Math.sin(i) * 0.4, Math.cos(i * 1.7) * 0.5);
@@ -78,7 +108,7 @@ describe('Rig', () => {
   const make = () => {
     const events = { mode: vi.fn(), flyover: vi.fn() };
     const rig = new Rig(new PerspectiveCamera(), events, vi.fn());
-    rig.setCity({ width, depth, tallest: 80 }, walkWorld, false, 1.6);
+    rig.setCity({ width, depth, tallest: 80, skyline }, walkWorld, false, 1.6);
     return { rig, events };
   };
 
@@ -143,6 +173,17 @@ describe('planFlyover', () => {
         step = now;
       }
       before.copy(eye);
+    }
+  });
+
+  it('takes longer, not faster, when it has to climb over towers', () => {
+    const city = world(600, 1);
+    const high = (file: number): number => city.height(file) * 5;
+    const keys = planFlyover({ ...city, height: high, burning: [] });
+    const reach = Math.max(180, Math.hypot(city.layout.width, city.layout.depth) / 2);
+    const fastest = Math.max(62, reach * 0.21);
+    for (let i = 1; i < keys.length; i++) {
+      expect(keys[i].eye.distanceTo(keys[i - 1].eye) / (keys[i].time - keys[i - 1].time)).toBeLessThan(fastest * 1.001);
     }
   });
 

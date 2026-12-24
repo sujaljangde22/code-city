@@ -50,9 +50,10 @@ export class Labels {
   /** Screen rectangles of the signs already placed this round: left, top, right, bottom. */
   private readonly placed: Float32Array;
   private readonly at = new Vector3();
+  private readonly spot = new Vector3();
   private sinceTidy = Infinity;
 
-  constructor(city: City, private readonly layout: CityLayout, private readonly tops: Float32Array, private readonly uniforms: Uniforms) {
+  constructor(city: City, private readonly layout: CityLayout, private readonly tops: Float32Array, private readonly uniforms: Uniforms, private readonly blocked: (eye: Vector3, sign: Vector3) => boolean) {
     const order = Array.from(city.districts.dir.keys()).filter((k) => city.districts.fileCount[k] > 0);
     // Large districts first: they win when two signs want the same place.
     order.sort((a, b) => city.districts.fileCount[b] - city.districts.fileCount[a] || a - b);
@@ -132,8 +133,8 @@ export class Labels {
     for (let i = 0; i < this.count; i++) {
       const k = this.district[i];
       const top = this.tops[k * S + s0] + (this.tops[k * S + s1] - this.tops[k * S + s0]) * (time - s0);
-      anchors[i * 3 + 1] = EMPTY_ANCHOR + top * 0.82;
-      feet[i] = top * 0.35;
+      anchors[i * 3 + 1] = EMPTY_ANCHOR + top;
+      feet[i] = top * 0.9;
     }
     this.anchors.needsUpdate = true;
     this.feet.needsUpdate = true;
@@ -167,6 +168,8 @@ export class Labels {
           const o = p * 4;
           if (box[0] < this.placed[o + 2] && box[2] > this.placed[o] && box[1] < this.placed[o + 3] && box[3] > this.placed[o + 1]) show = 0;
         }
+        // On foot the depth test hides them. From above a sign over a tower that is not its own would be a lie.
+        if (show > 0 && !onFoot && this.blocked(camera.position, this.spot.fromArray(anchors, i * 3))) show = 0;
         if (show > 0) this.placed.set(box, placed++ * 4);
         shapes[i * 3 + 1] = Math.round(plate * dpr);
       }

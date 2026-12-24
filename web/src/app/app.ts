@@ -9,7 +9,7 @@ import { shortSha } from './format';
 import { advance, startBuilding, type CityRef, type Failure, type JobEvent, type Screen } from './machine';
 import { CityModel } from './model';
 import { nudge, type Nudge } from './nudge';
-import { decodeShare, encodeShare, type ShareState } from './share';
+import { decodeShare, encodeShare, plainLink, type ShareState } from './share';
 import { batch, computed, effect, signal, type ReadonlySignal } from './signal';
 import { preferences, session } from './storage';
 
@@ -27,6 +27,8 @@ export interface AppDeps {
   decodeCity(buffer: ArrayBuffer): City;
   decodeDistrict(buffer: ArrayBuffer): DistrictChunk;
   base: string;
+  /** False where the site was built to run without a server: nothing can be analysed, and nothing asks for one. */
+  live: boolean;
   reducedMotion(): boolean;
   /** Walking needs a keyboard and room to look around. */
   canWalk(): boolean;
@@ -34,7 +36,10 @@ export interface AppDeps {
 }
 
 const LINK_WRITE_MS = 1000;
-const EMPTY_LINK: Omit<ShareState, 'owner' | 'name'> = { sha: null, snapshot: null, date: null, camera: null, file: null };
+/** The most cities the server lists (`_GALLERY_SIZE` in its app.py). A shorter list is complete. */
+const LISTED_AT_MOST = 200;
+/** Files. Drawn by the processor, 364 files ran at about 25 frames a second and 7,429 at about 6. */
+const SLOW_WITHOUT_GPU = 1000;
 
 /** Owns what the page is doing. Components read its signals and call its methods; only it talks to the renderer. */
 export class App {
@@ -54,6 +59,8 @@ export class App {
   readonly flyover = signal(false);
   readonly panel = signal<Panel>(null);
   readonly shortcutsEnabled = signal(preferences.get('shortcuts') !== 'off');
+  /** Whether the visitor wants to see where to start. */
+  readonly guide = signal(preferences.get('guide') !== 'closed');
   readonly landingNote = signal<LandingNote | null>(null);
   readonly inputError = signal<string | null>(null);
   readonly submitting = signal(false);
@@ -65,8 +72,12 @@ export class App {
   #view: ICityView | null = null;
   /** Raised by every navigation; async work from an older one is dropped. */
   #epoch = 0;
+  /** The finished city in the view; null while there is none, or only a partial one. */
   #loaded: CityRef | null = null;
-  /** Where the renderer puts the camera for a new city. */
+  #explained = false;
+  /** Whether the backdrop may still take the view, and whether it is on its way there. */
+  #wantsBackdrop = false;
+  #fetchesBackdrop = false;
   #stopJob: (() => void) | null = null;
   #retry: (() => void) | null = null;
   /** What a shared link asked for, kept while its city is being analysed. */
@@ -107,8 +118,17 @@ export class App {
     window.addEventListener('hashchange', () => void this.#route());
     const link = decodeShare(window.location.hash);
     if (link.ok) this.screen.value = { kind: 'opening', repo: link.state };
-    this.catalog.value = await loadCatalog(this.#deps.api, this.#deps.base);
+    await this.#refreshCatalog();
     await this.#route();
+  }
+
+  get live(): boolean {
+    return this.#deps.live;
+  }
+
+  async #refreshCatalog(): Promise<void> {
+    const { api, base, live } = this.#deps;
+    this.catalog.value = await loadCatalog(api, base, live);
   }
 
   // Navigation
@@ -139,21 +159,38 @@ export class App {
     this.#showLanding();
   }
 
-  /** The exact city of a link if it is stored anywhere, else the newest one of the same repo. */
+  /** The build a link was made in, else another build of its commit, else the newest city of its repo. */
   async #locate(link: ShareState): Promise<CityRef | null> {
     const { api } = this.#deps;
     const catalog = this.catalog.peek() ?? EMPTY_CATALOG;
-    if (link.sha !== null) {
-      const exact = findCity(catalog, link, link.sha);
-      if (exact) return exact;
-      if (catalog.online) {
-        const url = api.cityUrl(link, link.sha);
+    const { owner, name, sha, engine } = link;
+    if (sha !== null) {
+      const ask = async (version?: string): Promise<CityRef | null> => {
+        if (!catalog.online) return null;
+        const url = api.cityUrl(link, sha, version);
         // The browser cache answers when it is fetched again to be opened.
-        const stored = await api.binary(url).then(() => true, () => false);
-        if (stored) return { owner: link.owner, name: link.name, sha: link.sha, url };
+        return api.binary(url).then(() => ({ owner, name, sha, url }), () => null);
+      };
+      const stored = findCity(catalog, link, sha) ?? (await ask());
+      if (stored) {
+        // Without a server there is no other build to ask for.
+        if (engine === null || !catalog.online || (await this.#engineOf(stored)) === engine) return stored;
+        return (await ask(engine)) ?? stored;
       }
     }
-    return findCity(catalog, link) ?? (catalog.online ? api.city(link).catch(() => null) : null);
+    const newest = findCity(catalog, link);
+    if (newest || !catalog.online || catalog.cities.length - catalog.preloaded < LISTED_AT_MOST) return newest;
+    return api.city(link).catch(() => null);
+  }
+
+  /** The engine version that built a city. Only a city found by its commit alone has to be opened to learn it. */
+  async #engineOf(ref: CityRef): Promise<string | null> {
+    if (ref.engine !== undefined) return ref.engine;
+    try {
+      return this.#deps.decodeCity(await this.#deps.api.binary(ref.url)).meta.engine;
+    } catch {
+      return null;
+    }
   }
 
   /** Ends whatever was going on and returns the ticket for what comes next. */
@@ -162,13 +199,13 @@ export class App {
     this.#stopJob = null;
     clearTimeout(this.#linkTimer);
     this.#linkTimer = undefined;
+    this.#wantsBackdrop = false;
     batch(() => {
       this.panel.value = null;
       this.hovered.value = null;
       this.inputError.value = null;
       this.submitting.value = false;
     });
-    this.#view?.setFlyover(false);
     return ++this.#epoch;
   }
 
@@ -182,27 +219,39 @@ export class App {
   }
 
   #showLanding(): void {
-    const epoch = this.#leave();
+    this.#leave();
     batch(() => {
       this.selected.value = null;
       this.screen.value = { kind: 'landing' };
     });
     this.#view?.select(null);
     if (this.mode.peek() === 'walk') this.#view?.setMode('orbit');
+    this.#showBackdrop();
+  }
+
+  /**
+   * Behind the start page and the first part of an analysis stands a finished city that grows from its first commit:
+   * the one already in the view, or the first in the catalog.
+   */
+  #showBackdrop(): void {
     if (this.#loaded && this.model.peek()) {
       this.#animateBackdrop(false);
       return;
     }
+    this.#wantsBackdrop = true;
     const hero = (this.catalog.peek() ?? EMPTY_CATALOG).cities[0];
-    if (!hero) return;
-    this.#load(hero, epoch).then(
-      (ready) => ready && this.#animateBackdrop(true),
-      // The start page works without its backdrop.
-      () => undefined,
-    );
+    if (!hero || this.#fetchesBackdrop) return;
+    this.#fetchesBackdrop = true;
+    this.#load(hero, () => this.#wantsBackdrop)
+      .then(
+        (ready) => ready && this.#animateBackdrop(true),
+        // The page works without its backdrop.
+        () => undefined,
+      )
+      .finally(() => (this.#fetchesBackdrop = false));
   }
 
-  /** The start page shows a city growing from its first commit, or standing still if motion is unwelcome. */
+  /** It stands still where motion is unwelcome. */
   #animateBackdrop(fromStart: boolean): void {
     if (this.#deps.reducedMotion()) return;
     if (fromStart) this.clock.scrub(0);
@@ -224,7 +273,7 @@ export class App {
     if (!this.#isLoaded(ref)) {
       if (!options.keepCamera) this.screen.value = { kind: 'opening', repo: ref };
       try {
-        if (!(await this.#load(ref, epoch, options.keepCamera))) return;
+        if (!(await this.#load(ref, () => epoch === this.#epoch, options.keepCamera))) return;
       } catch (error) {
         if (epoch !== this.#epoch) return;
         const network = error instanceof ApiError && error.code === 'network';
@@ -237,53 +286,63 @@ export class App {
 
   #explore(ref: CityRef, { link, keepCamera }: { link?: ShareState; keepCamera?: boolean }): void {
     const model = this.model.peek()!;
+    this.#view?.setFlyover(false);
     batch(() => {
       this.selected.value = null;
       this.screen.value = { kind: 'exploring', repo: ref };
     });
     session.set('job', null);
-    if (link) this.#restore(link, ref, model);
+    if (link) this.#restore(link, ref, model, keepCamera);
     else {
       this.clock.seek(model.lastSnapshot);
       if (!keepCamera) this.resetView();
     }
+    this.#explainSlowness(model);
     this.#scheduleLink();
   }
 
-  #restore(link: ShareState, ref: CityRef, model: CityModel): void {
+  /** Said once, and not over a message about the link that was opened. */
+  #explainSlowness(model: CityModel): void {
+    if (this.#explained || !this.#view?.software || model.city.fileCount < SLOW_WITHOUT_GPU || this.toast.peek()) return;
+    this.#explained = true;
+    this.say('This browser is drawing without a graphics card, so a city of this size moves slowly.');
+  }
+
+  #restore(link: ShareState, ref: CityRef, model: CityModel, keepCamera = false): void {
     const { canWalk } = this.#deps;
     const same = link.sha === ref.sha;
     const remarks: string[] = [];
     if (link.sha !== null && !same) {
       remarks.push(`This link was made at commit ${shortSha(link.sha)}. The repo has been analysed again since, so the streets may have moved.`);
+    } else if (same && link.engine !== null && link.engine !== model.city.meta.engine) {
+      remarks.push('This city was built again by a newer version of Code City since the link was made, so some streets may have moved.');
     }
-    let at = model.lastSnapshot;
-    if (same && link.snapshot !== null) at = link.snapshot;
-    // The date has day precision, so any snapshot of that day counts.
-    else if (link.date !== null) at = model.snapshotAt(link.date + 86_399);
-    this.clock.scrub(at);
+    this.clock.scrub(same ? snapshotOf(link, model) : dateOf(link, model));
 
     const useCamera = same && link.camera !== null && (link.camera.mode === 'orbit' || canWalk());
-    if (useCamera) this.#view?.setCamera(link.camera!);
-    const file = link.file === null ? null : model.findByPath(link.file);
+    const file = link.file === null ? null : model.findByPath(link.file, link.nth);
     if (link.file !== null && file === null) remarks.push(`${link.file} is not in this city.`);
     if (remarks.length > 0) this.say(remarks.join(' '));
+    if (useCamera) this.#view?.setCamera(link.camera!);
+    else if (!keepCamera) this.#view?.overview();
     if (file !== null) this.select(file, { focus: !useCamera });
   }
 
   #isLoaded(ref: CityRef): boolean {
-    return this.#loaded !== null && sameRepo(this.#loaded, ref) && this.#loaded.sha === ref.sha;
+    // The address tells builds of the same commit apart.
+    return this.#loaded?.url === ref.url;
   }
 
   /** Puts a stored city into the view. False if something newer has taken over meanwhile. */
-  async #load(ref: CityRef, epoch: number, keepCamera = false): Promise<boolean> {
+  async #load(ref: CityRef, current: () => boolean, keepCamera = false): Promise<boolean> {
     const { api, decodeCity } = this.#deps;
     const [buffer, view] = await Promise.all([api.binary(ref.url), this.#deps.view]);
-    if (epoch !== this.#epoch) return false;
+    if (!current()) return false;
     const city = decodeCity(buffer);
-    if (!keepCamera) this.#empty();
+    // The city before this one stays in the view until the new one can take its place.
+    this.#loaded = null;
     await view.setCity(city, { keepCamera });
-    if (epoch !== this.#epoch) return false;
+    if (!current()) return false;
     this.#loaded = { owner: ref.owner, name: ref.name, sha: ref.sha, url: ref.url };
     this.#stand(new CityModel(city));
     return true;
@@ -291,6 +350,8 @@ export class App {
 
   #stand(model: CityModel): void {
     batch(() => {
+      this.selected.value = null;
+      this.hovered.value = null;
       this.model.value = model;
       this.clock.reset(model.lastSnapshot);
     });
@@ -321,11 +382,11 @@ export class App {
   }
 
   async #analyse(repo: RepoRef): Promise<void> {
-    const { api, base } = this.#deps;
+    const { api } = this.#deps;
     const epoch = this.#epoch;
     this.inputError.value = null;
     this.submitting.value = true;
-    if (!this.catalog.peek()?.online) this.catalog.value = await loadCatalog(api, base);
+    if (!this.catalog.peek()?.online) await this.#refreshCatalog();
     if (epoch !== this.#epoch) return;
     if (!this.catalog.peek()?.online) {
       this.submitting.value = false;
@@ -346,7 +407,10 @@ export class App {
   }
 
   #offline(repo: RepoRef): void {
-    const text = `${repo.owner}/${repo.name} is not among the cities stored here, and new repos cannot be analysed right now because the analysis server is not answering.`;
+    const why = this.live
+      ? 'new repos cannot be analysed right now, because the analysis server is not answering'
+      : 'this copy of Code City has no analysis server';
+    const text = `${repo.owner}/${repo.name} is not among the cities stored here, and ${why}.`;
     if (this.screen.peek().kind === 'landing') this.inputError.value = text;
     else this.#fail(repo, 'network', new Error(text), () => void this.#analyse(repo));
   }
@@ -366,12 +430,12 @@ export class App {
   }
 
   #follow(job: Job, push: boolean): void {
-    const { api, base } = this.#deps;
+    const { api } = this.#deps;
     const link = this.#pendingLink;
     const finish = (ref: CityRef, standing: boolean): void => {
       this.landingNote.value = null;
       this.#pendingLink = null;
-      void loadCatalog(api, base).then((catalog) => (this.catalog.value = catalog));
+      void this.#refreshCatalog();
       void this.#open(ref, { keepCamera: standing, ...(link && { link }) });
     };
     if (push) this.#pushRepo(job.repo);
@@ -383,8 +447,11 @@ export class App {
     const epoch = this.#leave();
     this.landingNote.value = null;
     session.set('job', job.id);
-    this.#empty();
+    this.selected.value = null;
+    this.#view?.select(null);
     this.screen.value = startBuilding(job);
+    // Until this repo has plots to show, another city fills the view.
+    this.#showBackdrop();
 
     const dispatch = (event: JobEvent): void => {
       const screen = this.screen.peek();
@@ -402,6 +469,7 @@ export class App {
           const buffer = await download;
           if (epoch !== this.#epoch || current !== attempt) return;
           if (chunk.kind === 'skeleton') {
+            this.#wantsBackdrop = false;
             const districts = await this.#raiseSkeleton(buffer, () => epoch === this.#epoch && current === attempt);
             if (districts === null) return;
             standing = true;
@@ -424,7 +492,8 @@ export class App {
         retry: (next) => {
           attempt++;
           standing = false;
-          this.#empty();
+          if (!this.#loaded && !this.#wantsBackdrop) this.#empty();
+          this.#showBackdrop();
           dispatch({ type: 'retry', attempt: next });
         },
         done: (city) => void applied.then(() => epoch === this.#epoch && finish(city, standing)),
@@ -441,6 +510,7 @@ export class App {
   async #raiseSkeleton(buffer: ArrayBuffer, current: () => boolean): Promise<number | null> {
     const city = this.#deps.decodeCity(buffer);
     const view = await this.#deps.view;
+    this.#loaded = null;
     await view.setCity(city);
     if (!current()) return null;
     this.#stand(new CityModel(city));
@@ -502,6 +572,11 @@ export class App {
     preferences.set('shortcuts', enabled ? null : 'off');
   }
 
+  setGuide(open: boolean): void {
+    this.guide.value = open;
+    preferences.set('guide', open ? null : 'closed');
+  }
+
   /** The address that restores exactly what is on screen. */
   link(): string {
     return new URL(this.#hash() ?? '', window.location.href).href;
@@ -525,15 +600,17 @@ export class App {
       owner: screen.repo.owner,
       name: screen.repo.name,
       sha: screen.repo.sha,
+      engine: model.city.meta.engine,
       snapshot: at,
       date: model.time(Math.floor(at)),
       camera: this.#view?.getCamera() ?? null,
       file: file === null ? null : model.path(file),
+      nth: file === null ? 0 : model.nthOfPath(file),
     });
   }
 
   #pushRepo(repo: RepoRef): void {
-    const hash = encodeShare({ ...EMPTY_LINK, owner: repo.owner, name: repo.name });
+    const hash = encodeShare(plainLink(repo));
     if (!window.location.hash.startsWith(hash)) window.history.pushState(null, '', hash);
   }
 
@@ -547,3 +624,15 @@ export class App {
     }, LINK_WRITE_MS);
   }
 }
+
+/** Where a link points on the timeline of the commit it was made at. Another build may have cut that history differently. */
+function snapshotOf(link: ShareState, model: CityModel): number {
+  const { snapshot, date } = link;
+  if (snapshot === null || snapshot > model.lastSnapshot) return dateOf(link, model);
+  const day = (seconds: number): number => Math.floor(seconds / 86_400);
+  return date === null || day(model.time(Math.floor(snapshot))) === day(date) ? snapshot : dateOf(link, model);
+}
+
+/** The date has day precision, so any snapshot of that day counts. */
+const dateOf = ({ date }: ShareState, model: CityModel): number =>
+  date === null ? model.lastSnapshot : model.snapshotAt(date + 86_399);

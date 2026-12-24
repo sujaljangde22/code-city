@@ -1,11 +1,12 @@
 import {
-  BufferAttribute, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, IntType, Mesh,
-  NoBlending, PlaneGeometry, ShapeUtils, Vector2, type RawShaderMaterial,
+  BufferAttribute, BufferGeometry, Float32BufferAttribute, InstancedInterleavedBuffer, Mesh, NoBlending, PlaneGeometry, ShapeUtils, Vector2,
+  type RawShaderMaterial,
 } from 'three';
 import { coastline } from '../layout/furniture';
 import type { CityLayout } from '../layout/treemap';
 import type { City } from '../types';
 import { unitBoxes } from './buildings';
+import { instancesOf, quadsOf, type Fields } from './instances';
 import { createMaterial } from './material';
 import { Order } from './order';
 import groundFragment from './shaders/ground.frag.glsl?raw';
@@ -17,6 +18,9 @@ import type { Uniforms } from './uniforms';
 
 const STREET_HALF = 8;
 const SEA_LEVEL = -3.5;
+/** x, z, half sizes, layer, district, file. */
+const STRIDE = 7;
+const FIELDS: Fields = [['aRect', 0, 4], ['aLayer', 4, 2], ['aFile', 6, 1]];
 const enum Layer { Base = 0, Road = 1, District = 2, Folder = 3, Lot = 4 }
 
 /** Streets, blocks and plots as one instanced draw, then the shore and the sea. */
@@ -27,48 +31,32 @@ export class Ground {
     const F = city.fileCount;
     const K = layout.districts.length / 4;
     const folders = layout.folders.length / 4;
-    const count = F + folders + 2 * K + 1;
-    const rects = new Float32Array(count * 4);
-    const layers = new Uint16Array(count * 2);
-    const files = new Float32Array(count).fill(-1);
     // Top layer first: the depth test then rejects what lies beneath, so glassy ground blends only once.
-    rects.set(layout.lots, 0);
-    for (let i = 0; i < F; i++) {
-      layers[i * 2] = Layer.Lot;
-      layers[i * 2 + 1] = city.files.district[i];
-      files[i] = i;
-    }
-    for (let i = 0; i < folders; i++) {
-      rects.set(layout.folders.subarray((folders - 1 - i) * 4, (folders - i) * 4), (F + i) * 4);
-      layers[(F + i) * 2] = Layer.Folder;
-    }
-    rects.set(layout.districts, (F + folders) * 4);
-    for (let k = 0; k < K; k++) {
-      layers[(F + folders + k) * 2] = Layer.District;
-      const road = F + folders + K + k;
-      const slab = layout.districts.subarray(k * 4, k * 4 + 4);
-      if (slab[2] > 0) rects.set([slab[0], slab[1], slab[2] + STREET_HALF, slab[3] + STREET_HALF], road * 4);
-      layers[road * 2] = Layer.Road;
-    }
-
-    rects.set([0, 0, layout.width / 2, layout.depth / 2], (count - 1) * 4);
-    layers[(count - 1) * 2] = Layer.Base;
+    const slabs: number[][] = [];
+    const add = (rects: Float32Array, i: number, layer: Layer, wider = 0, district = 0, file = -1): number =>
+      slabs.push([rects[i * 4], rects[i * 4 + 1], rects[i * 4 + 2] + wider, rects[i * 4 + 3] + wider, layer, district, file]);
+    for (let i = 0; i < F; i++) add(layout.lots, i, Layer.Lot, 0, city.files.district[i], i);
+    for (let i = folders - 1; i >= 0; i--) add(layout.folders, i, Layer.Folder);
+    for (let k = 0; k < K; k++) add(layout.districts, k, Layer.District);
+    for (let k = 0; k < K; k++) add(layout.districts, k, Layer.Road, layout.districts[k * 4 + 2] > 0 ? STREET_HALF : 0);
+    add(Float32Array.of(0, 0, layout.width / 2, layout.depth / 2), 0, Layer.Base);
+    const paved = Float32Array.from(slabs.flat());
 
     const box = unitBoxes(1);
-    const ground = new InstancedBufferGeometry();
-    ground.setAttribute('position', new Float32BufferAttribute(box.position, 3));
-    ground.setAttribute('normal', new Float32BufferAttribute(box.normal, 3));
-    ground.setIndex(new BufferAttribute(box.index, 1));
-    ground.setAttribute('aRect', new InstancedBufferAttribute(rects, 4));
-    const layerAttribute = new InstancedBufferAttribute(layers, 2);
-    layerAttribute.gpuType = IntType;
-    ground.setAttribute('aLayer', layerAttribute);
-    ground.setAttribute('aFile', new InstancedBufferAttribute(files, 1));
-    ground.instanceCount = count;
+    const walls = new BufferGeometry();
+    walls.setAttribute('position', new Float32BufferAttribute(box.position, 3));
+    walls.setAttribute('normal', new Float32BufferAttribute(box.normal, 3));
+    walls.setIndex(new BufferAttribute(box.index.slice(6), 1)); // without the top, which is the first face
+    const tops = quadsOf(box.position.subarray(0, 12), paved, STRIDE, FIELDS);
+    const up = Float32Array.from({ length: tops.getAttribute('position').count * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0));
+    tops.setAttribute('normal', new BufferAttribute(up, 3));
+    const paving = createMaterial(uniforms, { vertex: groundVertex, fragment: groundFragment, transparent: true });
 
     const sea = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2).scale(60_000, 1, 60_000).translate(0, SEA_LEVEL, 0);
     this.meshes = [
-      this.mesh(ground, createMaterial(uniforms, { vertex: groundVertex, fragment: groundFragment, transparent: true }), Order.Ground),
+      this.mesh(tops, paving, Order.Ground),
+      // Only a district's kerb is high enough to see from the side; the others are an edge in ground.frag.glsl.
+      this.mesh(instancesOf(walls, new InstancedInterleavedBuffer(paved, STRIDE), FIELDS, F + folders, K), paving, Order.Ground),
       this.mesh(landGeometry(coastline(layout.width, layout.depth).map(([x, z]) => new Vector2(x, z))), createMaterial(uniforms, { vertex: landVertex, fragment: landFragment, transparent: true }), Order.Land),
       this.mesh(sea, createMaterial(uniforms, { vertex: landVertex, fragment: waterFragment, transparent: true, blending: NoBlending }), Order.Water),
     ];

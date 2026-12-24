@@ -2,8 +2,9 @@ import type { App } from '../app/app';
 import { describeFailure } from '../app/failures';
 import { formatCount, formatDate, formatYearRange } from '../app/format';
 import { STAGES, type Building, type Failure, type Stage } from '../app/machine';
-import { encodeShare } from '../app/share';
-import { effect } from '../app/signal';
+import { encodeShare, plainLink } from '../app/share';
+import type { CityModel } from '../app/model';
+import { effect, signal } from '../app/signal';
 import { listCities } from '../net/catalog';
 import { repoUrl, type RepoRef } from '../net/repoUrl';
 import type { CitySummary } from '../net/types';
@@ -83,6 +84,16 @@ function createLanding(app: App): HTMLElement {
     h('h2', { class: 'start__subtitle', id: 'directory-title' }, 'Or walk into a city that is already built'),
     list,
   );
+  const all = signal(false);
+  const more = h('button', {
+    class: 'link directory__all',
+    type: 'button',
+    onclick: () => {
+      all.value = true;
+      list.children[MAX_LISTED]?.querySelector('a')?.focus();
+    },
+  });
+  directory.append(more);
   const offline = h('p', { class: 'start__offline' });
 
   effect(() => {
@@ -108,7 +119,9 @@ function createLanding(app: App): HTMLElement {
           h('strong', {}, name(value.repo)),
           online
             ? ' has not been built here yet. Build it now and this link opens where it was made.'
-            : ' is not among the cities stored here, and the server that builds new ones is not answering. Try the link again later.',
+            : app.live
+              ? ' is not among the cities stored here, and the server that builds new ones is not answering. Try the link again later.'
+              : ' is not among the cities stored here, and this copy of Code City has no server to build it.',
         ),
       );
     } else replaceChildren(note, value && h('p', {}, value.text));
@@ -116,16 +129,14 @@ function createLanding(app: App): HTMLElement {
   });
   effect(() => {
     const catalog = app.catalog.value;
-    const cities = catalog ? listCities(catalog).slice(0, MAX_LISTED) : [];
-    replaceChildren(list, ...cities.map(directoryRow));
+    const cities = catalog ? listCities(catalog) : [];
+    const listed = all.value || cities.length <= MAX_LISTED ? cities : cities.slice(0, MAX_LISTED);
+    replaceChildren(list, ...listed.map(directoryRow));
+    more.hidden = listed.length === cities.length;
+    setText(more, `Show all ${cities.length} cities`);
     directory.hidden = cities.length === 0;
     offline.hidden = catalog === null || catalog.online;
-    setText(
-      offline,
-      cities.length > 0
-        ? 'New repos cannot be analysed right now, because the analysis server is not answering. The cities above are complete.'
-        : 'The analysis server is not answering and no city is stored here. Try again later.',
-    );
+    setText(offline, offlineText(app.live, cities.length > 0));
   });
 
   return h(
@@ -140,8 +151,15 @@ function createLanding(app: App): HTMLElement {
   );
 }
 
+function offlineText(live: boolean, stored: boolean): string {
+  if (!live) return 'New repos cannot be analysed here, because this copy of Code City has no analysis server. The cities above are complete.';
+  if (!stored) return 'The analysis server is not answering and no city is stored here. Try again later.';
+  return 'New repos cannot be analysed right now, because the analysis server is not answering. The cities above are complete.';
+}
+
 function directoryRow(city: CitySummary): HTMLElement {
-  const href = encodeShare({ owner: city.owner, name: city.name, sha: null, snapshot: null, date: null, camera: null, file: null });
+  // The whole address: a bare fragment would pass for a link to a part of this page.
+  const { href } = new URL(encodeShare(plainLink(city)), window.location.href);
   return h(
     'li',
     {},
@@ -209,17 +227,18 @@ function createBuilding(app: App): HTMLElement {
     stops.forEach(({ detail, element }, i) => {
       element.dataset.state = i < at ? 'passed' : i === at ? 'current' : 'ahead';
       setAttribute(element, 'aria-current', i === at && 'step');
-      setText(detail, i === at ? screen.message : '');
+      // Without a number the message only says the name of the stage again.
+      setText(detail, i === at && /\d/.test(screen.message) ? screen.message : '');
     });
-    setText(districts, districtText(screen));
+    setText(districts, districtText(screen, app.model.value));
     setText(connection, connectionText(screen));
     setText(live, `${STAGE_NAMES[screen.stage]}. ${connectionText(screen)}`);
   });
   return view;
 }
 
-function districtText({ districts, raised }: Building): string {
-  if (districts === 0) return 'The plots are laid out as soon as all files are measured.';
+function districtText({ districts, raised }: Building, model: CityModel | null): string {
+  if (districts === 0) return `Your city appears here once all files are measured.${model ? ` Until then you see ${model.repo}.` : ''}`;
   if (raised === 0) return `${districts} ${districts === 1 ? 'district is' : 'districts are'} laid out.`;
   return `${raised} of ${districts} ${districts === 1 ? 'district is' : 'districts are'} standing.`;
 }
@@ -264,14 +283,17 @@ function createFailure(app: App, failure: Failure): HTMLElement {
   return view;
 }
 
-/** Names the city growing behind the start page, and the date it has reached. */
+/** Names the city that grows behind the start page and the first part of an analysis, and the date it has reached. */
 export function createCaption(app: App): HTMLElement {
+  const wait = h('span', { class: 'caption__wait' }, 'While you wait');
   const repo = h('span', { class: 'caption__name' });
   const date = h('span', { class: 'caption__date' });
-  const view = h('p', { class: 'caption', 'aria-hidden': 'true' }, repo, date);
+  const view = h('p', { class: 'caption', 'aria-hidden': 'true' }, wait, repo, date);
   effect(() => {
     const model = app.model.value;
-    view.hidden = app.screen.value.kind !== 'landing' || model === null;
+    const { kind } = app.screen.value;
+    view.hidden = model === null || model.city.partial || (kind !== 'landing' && kind !== 'building');
+    wait.hidden = kind !== 'building';
     if (!model) return;
     setText(repo, model.repo);
     setText(date, formatDate(model.time(app.snapshot.value)));

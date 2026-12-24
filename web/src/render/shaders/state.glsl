@@ -9,7 +9,7 @@ struct Building {
   float height;    // metres when fully risen; 0 when there is nothing to draw
   float sunk;      // metres still below ground, while being born or deleted
   float lit;       // share of lit windows
-  float fixes;
+  float heat;      // how fiercely it burns, 0 = not at all
   float presence;  // 0 = empty plot, 1 = standing
 };
 
@@ -39,6 +39,6 @@ Building buildingAt(int file, int district) {
   r.sunk = r.height * (1.0 - r.presence);
   if (r.presence <= 0.0) r.height = 0.0;
   r.lit = mix(float(a.b), float(b.b), f) / 255.0;
-  r.fixes = mix(float(a.a), float(b.a), f);
+  r.heat = mix(float(a.a), float(b.a), f) / 255.0 * r.presence;
   return r;
 }

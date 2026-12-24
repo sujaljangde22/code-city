@@ -24,6 +24,17 @@ const model = new CityModel(
 );
 
 describe('CityModel', () => {
+  it('tells files apart that had the same path, the living one first', () => {
+    const twice = new CityModel(
+      testCity({
+        times: [0, 86_400],
+        files: [{ path: 'a.py', sizes: [[0, 9], [1, null]] }, { path: 'a.py', sizes: [[1, 7]] }, { path: 'b.py' }],
+      }),
+    );
+    expect([0, 1, 2].map((file) => twice.nthOfPath(file))).toEqual([1, 0, 0]);
+    expect([twice.findByPath('a.py'), twice.findByPath('a.py', 1), twice.findByPath('a.py', 9)]).toEqual([1, 0, 1]);
+  });
+
   it('builds paths from directories, and follows renames through time', () => {
     expect(model.path(0)).toBe('README.md');
     expect([0, 1, 2, 3].map((s) => model.pathAt(1, s))).toEqual(['core.py', 'lib/core.py', 'lib/core.py', 'src/app/core.py']);

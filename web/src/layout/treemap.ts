@@ -31,7 +31,6 @@ export interface CityLayout {
   districts: Float32Array;
   /** Folders inside districts, parents before children. */
   folders: Float32Array;
-  folderDepth: Uint8Array;
 }
 
 interface Cell {
@@ -187,7 +186,6 @@ export function layoutCity(input: LayoutInput): CityLayout {
     lots: new Float32Array(fileCount * 4),
     districts: new Float32Array(districts.dir.length * 4),
     folders: new Float32Array(0),
-    folderDepth: new Uint8Array(0),
   };
   if (fileCount === 0) return layout;
 
@@ -197,8 +195,7 @@ export function layoutCity(input: LayoutInput): CityLayout {
   layout.depth = root.weight / layout.width;
 
   const folders: Rect[] = [];
-  const folderDepth: number[] = [];
-  const place = (node: Cell, rect: Rect, depth: number): void => {
+  const place = (node: Cell, rect: Rect): void => {
     if (node.kind === 'file') {
       write(layout.lots, node.id, inset(rect, LOT_INSET));
       write(layout.buildings, node.id, buildingRect(rect, footprintArea(files.maxBytes[node.id])));
@@ -206,17 +203,12 @@ export function layoutCity(input: LayoutInput): CityLayout {
     }
     const inner = inset(rect, PAD[node.kind]);
     if (node.kind === 'district') write(layout.districts, node.id, inner);
-    if (node.kind === 'folder') {
-      folders.push(inner);
-      folderDepth.push(Math.min(depth, 255));
-    }
-    const childDepth = node.kind === 'folder' ? depth + 1 : depth;
-    squarify(node.children, inner, (child, r) => place(child, r, childDepth));
+    if (node.kind === 'folder') folders.push(inner);
+    squarify(node.children, inner, place);
   };
-  place(root, { x0: -layout.width / 2, z0: -layout.depth / 2, x1: layout.width / 2, z1: layout.depth / 2 }, 0);
+  place(root, { x0: -layout.width / 2, z0: -layout.depth / 2, x1: layout.width / 2, z1: layout.depth / 2 });
 
   layout.folders = new Float32Array(folders.length * 4);
   folders.forEach((r, i) => write(layout.folders, i, r));
-  layout.folderDepth = Uint8Array.from(folderDepth);
   return layout;
 }

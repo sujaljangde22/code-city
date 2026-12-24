@@ -33,6 +33,11 @@ export class Clock {
     return this.#last;
   }
 
+  /** Seconds the whole history takes at speed 1. */
+  get duration(): number {
+    return Math.max(MIN_SECONDS, this.#last / RATE);
+  }
+
   reset(lastSnapshot: number, at = lastSnapshot): void {
     this.#stop();
     this.#last = lastSnapshot;

@@ -45,18 +45,18 @@ function factsContent(model: CityModel): HTMLElement[] {
     h(
       'p',
       {},
-      'Commits, churn and authors are counted from every commit except merges. A commit counts as a bug fix when its message says so, which misses fixes that are not named and includes some that are not real bugs.',
+      'Commits, changed lines and authors are counted from every commit except merges. A commit counts as a bug fix when its message says so and it changes more than docs or tests. That misses fixes that are not named, and includes some that fixed no real bug.',
     ),
     h(
       'p',
       {},
-      `Two files are called coupled when they changed together in at least ${params['couplingMinTogether']} commits and in ${Math.round(params['couplingMinStrength'] * 100)}% of the commits that touched either. Commits with more than ${params['couplingMaxFiles']} files are ignored.`,
+      `Two files are called coupled when they changed together in at least ${params['couplingMinTogether']} commits, and in at least ${Math.round(params['couplingMinStrength'] * 100)}% of the commits that touched either. Commits that touch more than ${params['couplingMaxFiles']} files are ignored. The coupling is called hidden when there never was a direct import between the two. They can still be linked through a third file.`,
     ),
     h(
       'p',
       {},
       prediction
-        ? `Fix predictions come from the model “${prediction.model}” and use history up to ${formatDate(prediction.cutoff)}.${prediction.inTrainingSet ? ' This repo was part of its training data, so the ranking looks better here than on a new repo.' : ''}`
+        ? `Fix predictions come from the model “${prediction.model}” and use history up to ${formatDate(prediction.cutoff)}.${prediction.withinTestedRange ? '' : ' It was tested on repos with at least 60 source files and 100 bug fixes in two years. This one is smaller or quieter, so its predictions are a guess.'}${prediction.inTrainingSet ? ' This repo was part of its training data, so the ranking looks better here than on a new repo.' : ''}`
         : 'There are no fix predictions for this city, so nothing smokes.',
     ),
     h('p', {}, h('a', { class: 'link', href: repoUrl(repo), target: '_blank', rel: 'noopener' }, 'Open the repo on GitHub', icon('external'))),
@@ -129,7 +129,24 @@ export function createHelp(app: App, canWalk: () => boolean): HTMLElement {
       h(
         'p',
         {},
-        'Every file the repo has ever had owns one plot, and the plot never moves. The timeline sets the date: buildings rise when files are added, grow and shrink with them, and leave an empty plot when they are deleted. Open the legend for the rest.',
+        'Every file the repo has ever had owns one plot, and the plot never moves. The timeline sets the date: buildings rise when files are added, grow and shrink with them, and leave an empty plot when they are deleted.',
+      ),
+      h(
+        'p',
+        { class: 'help__links' },
+        h('button', { class: 'link', type: 'button', onclick: () => (app.panel.value = 'legend') }, 'Open the legend'),
+        h(
+          'button',
+          {
+            class: 'link',
+            type: 'button',
+            onclick: () => {
+              app.setGuide(true);
+              app.panel.value = null;
+            },
+          },
+          'Show “Start here” again',
+        ),
       ),
     );
   });

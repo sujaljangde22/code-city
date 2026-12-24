@@ -18,7 +18,6 @@ export class Mirror {
 
   configure(width: number, height: number, scale: number): void {
     this.scale = scale;
-    this.uniforms.uMirrored.value = scale > 0 ? 1 : 0;
     this.target.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
   }
 
@@ -26,8 +25,14 @@ export class Mirror {
     this.meshes = meshes;
   }
 
-  render(renderer: WebGLRenderer, camera: PerspectiveCamera): void {
-    if (this.scale === 0) return;
+  /**
+   * `inland`: the eye is over the city. What it sees of the sea then lies outwards, and rays reflected there lead further
+   * out still, so the water shows only sky and there is nothing to draw.
+   */
+  render(renderer: WebGLRenderer, camera: PerspectiveCamera, inland: boolean): void {
+    const used = this.scale > 0 && !inland;
+    this.uniforms.uMirrored.value = used ? 1 : 0;
+    if (!used) return;
     const { scene, uniforms } = this;
     renderer.setRenderTarget(this.target);
     renderer.clear();

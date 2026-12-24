@@ -17,17 +17,17 @@ void main() {
     outColor = vec4(vec3(1.0, 0.42, 0.10) * 3.2 * exp(-3.5 * d) * (1.0 - vLife) * vHeat * air, 0.0);
     return;
   }
-  // A tongue: round at the root, drawn to a point, its outline torn by rising noise.
+  // A tongue: broad at the root, so that neighbours run together, drawn to a point, its outline torn by rising noise.
   vec2 p = vCorner;
   float height = p.y * 0.5 + 0.5;
   vec2 q = vNoiseAt + vec2(p.x * 1.5, p.y * 1.1 - uClock * 2.3);
   float tear = fbm(q) - 0.45;
-  p.x += tear * 0.9 * height;
-  float root = min(height / 0.22, 1.0);
-  float width = mix(0.78, 0.10, pow(height, 0.85)) * sqrt(root * (2.0 - root)) + 0.01;
-  float body = (1.0 - smoothstep(width * 0.25, width, abs(p.x))) * smoothstep(0.0, 0.14, height);
-  float density = body * smoothstep(1.0, 0.45, height + tear * 1.1);
-  float fade = smoothstep(0.0, 0.12, vLife) * pow(1.0 - vLife, 1.25);
+  p.x += tear * 1.9 * height * (1.2 - 0.4 * height);
+  // Widest a little above the foot.
+  float width = 0.74 * (0.55 + 1.9 * height) * pow(1.0 - height, 1.35) + 0.02;
+  float body = (1.0 - smoothstep(width * 0.1, width, abs(p.x))) * smoothstep(0.0, 0.10, height);
+  float density = body * smoothstep(1.0, 0.40, height + tear * 1.5);
+  float fade = smoothstep(0.0, 0.12, vLife) * pow(1.0 - vLife, 0.8);
   float heat = density * fade;
   float hot = clamp(heat * 1.35 - height * 0.38, 0.0, 1.0);
   vec3 color = mix(vec3(0.85, 0.10, 0.012), vec3(1.0, 0.40, 0.055), smoothstep(0.04, 0.42, hot));

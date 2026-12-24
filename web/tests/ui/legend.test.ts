@@ -1,17 +1,40 @@
 // @vitest-environment happy-dom
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { App } from '../../src/app/app';
-import { CityModel } from '../../src/app/model';
+import { CouplingKind, CityModel } from '../../src/app/model';
 import { signal } from '../../src/app/signal';
 import { createLegend } from '../../src/ui/legend';
-import { testCity } from './city';
+import type { City } from '../../src/types';
+import { testCity, type TestCity } from './city';
 
-it('explains smoke only in a city that has predictions', () => {
-  const city = testCity({ times: [0], files: [{ path: 'a.py' }] });
-  const model = signal<CityModel | null>(new CityModel({ ...city, prediction: null }));
-  const legend = createLegend({ model, screen: signal({ kind: 'exploring' }), panel: signal(null) } as unknown as App, () => false);
-  const smoke = legend.querySelector<HTMLElement>('.legend__row--smoke')!;
-  expect(smoke.hidden).toBe(true);
-  model.value = new CityModel({ ...city, prediction: new Float32Array([1]) });
-  expect(smoke.hidden).toBe(false);
+const TEST_FILE = 3;
+const make = (rows: Partial<TestCity> = {}): City => testCity({ times: [0], files: [{ path: 'a.py' }, { path: 'b.py' }], ...rows });
+
+/** The entries that depend on the city, by name. */
+function shown(city: City): string[] {
+  const legend = createLegend({ model: signal(new CityModel(city)), screen: signal({ kind: 'exploring' }), panel: signal(null) } as unknown as App);
+  return ['fire', 'smoke', 'road', 'tunnel'].filter((entry) => !legend.querySelector<HTMLElement>(`.legend__row--${entry}`)!.hidden);
+}
+
+describe('the legend', () => {
+  it('leaves out what a city has none of', () => {
+    expect(shown(make())).toEqual([]);
+    expect(shown(make({ imports: [[0, 1, 0, 0]] }))).toEqual(['road']);
+    expect(shown(make({ coupling: [[0, 1, 9, CouplingKind.Hidden]] }))).toEqual(['tunnel']);
+    expect(shown(make({ coupling: [[0, 1, 9, CouplingKind.Unknown]] }))).toEqual([]);
+  });
+
+  it('explains fire only where a source file has enough fixes', () => {
+    const fixes = (n: number): City => make({ files: [{ path: 'a.py', heat: [[0, 1, n, n]] }] });
+    expect(shown(fixes(2))).toEqual([]);
+    expect(shown(fixes(9))).toEqual(['fire']);
+    const tests = fixes(9);
+    tests.files.flags[0] = TEST_FILE;
+    expect(shown(tests)).toEqual([]);
+  });
+
+  it('explains smoke only where the score is high enough to be shown', () => {
+    expect(shown(make({ files: [{ path: 'a.py', score: 0.9 }] }))).toEqual(['smoke']);
+    expect(shown(make({ files: [{ path: 'a.py', score: 0.01 }] }))).toEqual([]);
+  });
 });
