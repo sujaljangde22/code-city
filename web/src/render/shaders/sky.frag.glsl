@@ -12,7 +12,7 @@ layout(location = 0) out vec4 outColor;
 float ridge(float angle) {
   // Sampled on a circle, so the hills join up behind the viewer.
   vec2 p = vec2(cos(angle), sin(angle));
-  return 0.006 + 0.058 * pow(fbm(p * 2.6 + 9.0), 1.9) + 0.009 * fbm(p * 15.0);
+  return 0.0037 + 0.036 * pow(fbm(p * 2.6 + 9.0), 1.9) + 0.0056 * fbm(p * 15.0);
 }
 
 vec3 stars(vec3 dir) {
@@ -49,30 +49,22 @@ void main() {
   vec3 dir = normalize(mat3(uInverseView) * vec3(p, -1.0));
   vec3 color = skyRadiance(dir);
   float haze = exp(-max(dir.y, 0.0) * 9.0);
-  color += stars(dir) * (1.0 - haze) * smoothstep(0.02, 0.35, dir.y);
+  color += 0.25 * stars(dir) * (1.0 - haze) * smoothstep(0.02, 0.35, dir.y);
 
-  // Thin high cloud, lit from behind by the moon.
-  vec2 plane = dir.xz / (dir.y + 0.22);
-  float cloud = smoothstep(0.42, 0.85, fbm(plane * 1.4 + uClock * 0.004)) * smoothstep(0.03, 0.3, dir.y);
-  float toMoon = max(dot(dir, uMoonDir), 0.0);
-  color = mix(color, vec3(0.010, 0.020, 0.026) + vec3(0.05, 0.065, 0.075) * pow(toMoon, 14.0), cloud * 0.55);
-
-  // Moon: a disc with maria and a soft limb. Laid out on the screen, because a wide view would stretch it to an egg.
-  vec3 moon = uMoonDir * mat3(uInverseView);
-  vec2 q = (p + moon.xy / moon.z) / 0.0125;
-  if (moon.z < 0.0 && dot(q, q) < 1.44) {
-    float disc = 1.0 - smoothstep(0.94, 1.02, length(q));
-    float maria = 0.62 + 0.55 * smoothstep(0.35, 0.65, fbm(q * 1.7 + 3.0));
-    color = mix(color, vec3(1.9, 1.85, 1.65) * maria * (0.75 + 0.25 * sqrt(max(0.0, 1.0 - dot(q, q)))), disc * (1.0 - cloud * 0.5));
-  }
+  // Long, thin cloud, lit from below by what is left of the sun.
+  vec2 plane = dir.xz / (dir.y + 0.10);
+  float cloud = smoothstep(0.46, 0.80, fbm(plane * vec2(0.55, 1.9) + uClock * 0.003)) * smoothstep(0.015, 0.12, dir.y);
+  vec3 under = skyRadiance(normalize(vec3(dir.x, 0.012, dir.z)));
+  color = mix(color, mix(vec3(0.085, 0.105, 0.190), under, 0.55 * exp(-dir.y * 7.0)), cloud * 0.75);
 
   float angle = atan(dir.z, dir.x);
   float skyline = ridge(angle);
-  float land = 1.0 - smoothstep(skyline - 0.0012, skyline + 0.0012, dir.y);
-  vec3 hills = mix(vec3(0.0040, 0.0090, 0.0115), skyRadiance(vec3(dir.x, 0.0, dir.z)), 0.62 + 0.38 * exp(-max(dir.y, 0.0) * 60.0));
-  color = mix(color, hills, land * step(0.0, dir.y));
-  // Before there is a city there is no sea either: let the haze sink into dark water.
-  color = mix(color, vec3(0.0022, 0.0074, 0.0098), 1.0 - exp(min(dir.y, 0.0) * 9.0));
-  if (dir.y > -0.002 && dir.y < 0.016) color += vec3(1.0, 0.62, 0.28) * farShore(dir, angle);
+  float land = 1.0 - smoothstep(skyline - 0.0009, skyline + 0.0009, dir.y);
+  vec3 hills = mix(vec3(0.030, 0.044, 0.085), skyRadiance(vec3(dir.x, 0.0, dir.z)), 0.18 + 0.22 * exp(-max(dir.y, 0.0) * 90.0));
+  // Their foot drowns in the same haze as the far sea, so there is no line between them. Before there is a city there is
+  // no sea either, and the haze goes on downwards.
+  hills = mix(hills, hazeTowards(vec3(dir.x, 0.0, dir.z)), exp(-max(dir.y, 0.0) * 170.0));
+  color = mix(color, hills, land);
+  if (dir.y > -0.002 && dir.y < 0.016) color += vec3(1.6, 1.056, 0.544) * farShore(dir, angle);
   outColor = vec4(color, 1.0);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksOf, BOUNDS_STRIDE } from '../../src/layout/blocks';
+import { blocksOf, BOUNDS_STRIDE, distanceTo } from '../../src/layout/blocks';
 import { blockers } from '../../src/layout/sight';
 import { quadsOf } from '../../src/render/instances';
 import { world } from './world';
@@ -25,6 +25,15 @@ describe('blocksOf', () => {
         expect(Math.min(x - hw - x0, z - hd - z0, x1 - x - hw, z1 - z - hd)).toBeGreaterThan(-1e-3);
       }
     }
+  });
+
+  it('tells how far a block is from an eye', () => {
+    const [x0, z0, x1, z1] = bounds;
+    const blocks = { order, starts, bounds };
+    const top = 60;
+    expect(distanceTo(blocks, 0, { x: (x0 + x1) / 2, y: 2, z: (z0 + z1) / 2 }, top)).toBe(0);
+    expect(distanceTo(blocks, 0, { x: x1 + 30, y: 2, z: z1 + 40 }, top)).toBeCloseTo(50, 3);
+    expect(distanceTo(blocks, 0, { x: x0, y: top + 25, z: z0 }, top)).toBeCloseTo(25, 3);
   });
 
   it('copes with a city of nothing', () => {

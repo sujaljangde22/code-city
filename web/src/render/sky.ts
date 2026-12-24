@@ -6,7 +6,7 @@ import screenVertex from './shaders/screen.vert.glsl?raw';
 import skyFragment from './shaders/sky.frag.glsl?raw';
 import type { Uniforms } from './uniforms';
 
-/** Moon, stars, thin cloud and distant hills behind everything, drawn only where nothing else is. */
+/** Dusk, the first stars, thin cloud and distant hills behind everything, drawn only where nothing else is. */
 export class Sky {
   readonly mesh: Mesh;
 

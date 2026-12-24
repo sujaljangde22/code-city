@@ -1,9 +1,8 @@
 import { Vector3 } from 'three';
-import type { Pose } from './camera/pose';
+import { LENS, type Pose } from './camera/pose';
 import type { Shot } from './camera/rig';
 
-const FOV = 42;
-const UP = Math.tan((FOV * Math.PI) / 360);
+const UP = Math.tan((LENS * Math.PI) / 360);
 const YAW = 0.34;
 /** Radians to either side, and seconds for there and back. */
 const DRIFT = 0.13;
@@ -12,7 +11,7 @@ const PERIOD = 110;
 const ROOFLINE = 0.2;
 /** Roofs below this share of the tallest may lie outside the picture. */
 const COUNTS = 0.4;
-const CLOSEST = 160; // metres
+const CLOSEST = 230; // metres
 
 /** `skyline`: x, y, z of the roofs at their highest ever, so the picture holds while the city grows. */
 interface Framed { readonly skyline: Float32Array; readonly tallest: number }
@@ -37,7 +36,7 @@ export class Backdrop implements Shot {
     this.eye.set(Math.sin(yaw) * this.distance, this.height, Math.cos(yaw) * this.distance);
     this.target.set(0, this.height + Math.tan(this.pitch) * this.distance, 0);
     out.look(this.eye, this.target);
-    out.fov = FOV;
+    out.fov = LENS;
     return true;
   }
 

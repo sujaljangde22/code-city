@@ -54,11 +54,12 @@ void main() {
     sum /= weights;
     mirror = sum.rgb * 1.5 + sky * (1.0 - sum.a);
   }
-  // The moon's path: a lobe as wide as the waves too small to draw.
-  vec3 h = normalize(view + uMoonDir);
+  // The path of the light: a lobe as wide as the waves too small to draw.
+  vec3 h = normalize(view + uKeyDir);
   float tilt = dot(h.xz - n.xz, h.xz - n.xz) / (h.y * h.y);
-  float glint = exp(-tilt / (2.2 * rough)) * 0.0022 / rough;
-  vec3 deep = vec3(0.0022, 0.0072, 0.0092);
-  vec3 color = mix(deep, mirror, fresnel) + MOONLIGHT * glint * (0.25 + fresnel);
-  outColor = vec4(applyFog(color, cameraPosition, vWorld), 1.0);
+  float glint = exp(-tilt / (2.2 * rough)) * 0.0010 / rough;
+  vec3 deep = vec3(0.006, 0.016, 0.030);
+  vec3 color = mix(deep, mirror, fresnel) + KEY_LIGHT * glint * (0.25 + fresnel);
+  // The far sea melts into the haze before its plane ends.
+  outColor = vec4(mix(applyFog(color, cameraPosition, vWorld), hazeTowards(vec3(-view.x, 0.0, -view.z)), smoothstep(3500.0, 19000.0, dist)), 1.0);
 }

@@ -46,14 +46,20 @@ cross-language tests.
 interpolates between two of them. Moving through time changes one uniform. Cost: anything the CPU needs
 (picking, collision) has to use its own path.
 
-**Instanced draws, without `InstancedMesh`.** Buildings share one `InstancedBufferGeometry` shape and one instance buffer.
-Three.js's `InstancedMesh` adds a 4 x 4 matrix per instance that the CPU would fill in; a building needs only its plot, which
-never changes, and its row in the state texture. The buffer is sorted into at most about 80 square blocks, and each pass draws
-only those it can see. Cost: more draw calls than a single one, though their number depends on blocks and not on files.
+**One mesh for every building.** There are fourteen shapes, from twisted towers to domes, but only one mesh: rings from
+the ground to the roof, which the vertex shader bends into a shape. So all buildings are still drawn together, floors can
+come and go on any of them, and picking, shadows and reflection cannot disagree with the picture, because they share its
+code. The kind and the largest size of a file narrow the choice of its shape and a fixed kind of chance does the rest; a
+shape measures nothing. Cost: shapes live in GLSL, where they are harder to test than data would be.
 
-**Quality follows measured frame times.** Five tiers trade resolution, shadows, reflection and bloom for speed. A tier that
-proved too slow is not tried again. Without a graphics card the city is drawn only when something changes, so it is usable
-but a large one still moves slowly, and the page says so.
+**Instanced draws, without `InstancedMesh`.** Three.js's `InstancedMesh` adds a 4 x 4 matrix per instance that the CPU
+would fill in; a building needs only its plot, which never changes, and its row in the state texture. The buffer is sorted
+into at most about 80 square blocks. Each pass draws only those it can see, near ones first and far ones with less detail.
+Cost: more draw calls than a single one, though their number depends on blocks and not on files.
+
+**Quality follows measured frame times.** Five tiers trade resolution, shadows, reflection, soft shade and bloom for
+speed. A tier that proved too slow is not tried again. Without a graphics card the city is drawn only when something
+changes, so it is usable but a large one still moves slowly, and the page says so.
 
 **Postgres is the queue, the event log and the artifact store.** One transaction can finish a job
 and publish its city, and there is one thing to run and back up. `SKIP LOCKED` is ample for jobs that take

@@ -140,7 +140,7 @@ const cssPixels = (name: string): number => parseFloat(getComputedStyle(document
 /** The progress of an analysis is in the title, for those who wait in another tab. */
 function pageTitle(screen: Screen): string {
   const { kind } = screen;
-  if (kind === 'landing') return 'Code City: a repo’s history as a city at night';
+  if (kind === 'landing') return 'Code City: a repo’s history as a city at dusk';
   const { owner, name } = kind === 'failed' ? screen.failure.repo : screen.repo;
   return `${kind === 'building' ? `${Math.floor(screen.progress * 100)}% ` : ''}${owner}/${name} · Code City`;
 }

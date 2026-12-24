@@ -19,8 +19,10 @@ const VIEWPORT = { width: 1920, height: 1080 };
 const SYNTHETIC = [1000, 5000, 10_000];
 const ROUNDS = 4;
 const FRAMES = 40; // per round
-/** The largest cities also run at the display's own rate. */
+/** These also run at the display's own rate: the largest ones, and small ones, where the GPU rests between two frames. */
 const PACED: { city: string; source: { files: number } | { url: string } }[] = [
+  { city: 'synthetic, 1,000 files', source: { files: 1000 } },
+  { city: 'vuejs/core', source: { url: '/bench-city/vuejs__core.bin' } },
   { city: 'synthetic, 10,000 files', source: { files: 10_000 } },
   { city: 'django/django', source: { url: '/bench-city/django__django.bin' } },
 ];
@@ -159,16 +161,13 @@ Written by \`npm run bench\` (in \`web/\`) on ${report.date.slice(0, 10)}. Do no
 reading one pixel back. In the app CPU and GPU overlap, so this is an upper bound for what a frame costs. 60 frames a
 second need less than 16.67 ms.
 
-A GPU slows its clock down as soon as it has nothing to do, and the same frame then takes up to twice as long. So frames
-are drawn back to back without a pause, each turn starts with uncounted frames until the clock is up, and the scenarios
-take turns: ${report.rounds} rounds of ${report.framesPerRound} frames each. An earlier version of this page paused between frames and measured each scenario
-once. Its numbers were mostly the clock's and cannot be compared with these. GPU timer queries are left out for the same
-reason: they count time at whatever clock the GPU happens to run.
-
-Small cities still show single slow frames, in other scenarios on every run and up to 23 ms, while the large ones stay even. On
-24 December 2026 vuejs/core was no worse after 12 other cities than in a new browser, so nothing piles up. The likely reason is
-the same clock, which a small city does not keep busy; that was not proven. In the app's own loop, three runs with vuejs/core had
-no late frame in 3,615.
+A GPU slows its clock down as soon as it has nothing to do. On 24 December 2026 the same view of a synthetic city of 1,000
+files took 7.5 ms a frame, but 10 to 19 ms for up to 250 frames after a pause of 150 ms. So frames are drawn back to back
+without a pause, each city and each turn starts with uncounted frames until the clock is up, and the scenarios take turns:
+${report.rounds} rounds of ${report.framesPerRound} frames each. Earlier versions of this page paused before some of the
+scenarios. Their numbers were partly the clock's and cannot be compared with these. GPU timer queries are left out for the
+same reason: they count time at whatever clock the GPU happens to run. What a visitor sees, with the pauses that a display
+brings, is in the next section.
 
 | scenario | what happens |
 |---|---|

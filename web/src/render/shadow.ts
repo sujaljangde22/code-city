@@ -2,13 +2,12 @@ import {
   DepthTexture, LessEqualCompare, LinearFilter, Matrix4, NearestFilter, OrthographicCamera, Scene, UnsignedIntType, Vector3, WebGLRenderTarget,
   type Mesh, type WebGLRenderer,
 } from 'three';
-import { MOON_DIRECTION, type Uniforms } from './uniforms';
+import { KEY_DIRECTION, type Uniforms } from './uniforms';
 
-/** Moon shadows of the whole city in one map. The moon never moves, so it is redrawn only while buildings do. */
+/** Shadows of the whole city in one map. The light never moves, so it is redrawn only while buildings do. */
 export class Shadow {
   private target: WebGLRenderTarget | null = null;
-  /** Its position tells from which side the moon shines. */
-  readonly camera = new OrthographicCamera();
+  private readonly camera = new OrthographicCamera();
   private readonly scene = new Scene();
   private readonly bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
@@ -39,10 +38,10 @@ export class Shadow {
     for (const mesh of meshes) this.scene.add(mesh);
     const { camera } = this;
     const reach = Math.hypot(width, depth);
-    camera.position.copy(MOON_DIRECTION).multiplyScalar(reach + tallest);
+    camera.position.copy(KEY_DIRECTION).multiplyScalar(reach + tallest);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld(true);
-    // Fit the city's bounding box as the moon sees it.
+    // Fit the city's bounding box as the light sees it.
     const p = new Vector3();
     const box = { x: 1, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
     for (const x of [-width / 2, width / 2]) for (const z of [-depth / 2, depth / 2]) for (const y of [0, tallest]) {

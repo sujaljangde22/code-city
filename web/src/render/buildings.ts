@@ -1,15 +1,17 @@
 import {
-  BufferAttribute, BufferGeometry, DataTexture, Float32BufferAttribute, InstancedInterleavedBuffer, Mesh, NearestFilter, RGBAIntegerFormat,
-  UnsignedByteType, Vector3, Vector4, type InstancedBufferGeometry, type RawShaderMaterial,
+  DataTexture, InstancedInterleavedBuffer, Mesh, NearestFilter, RGBAIntegerFormat, UnsignedByteType, Vector3,
+  type BufferGeometry, type InstancedBufferGeometry, type RawShaderMaterial,
 } from 'three';
 import type { BuiltCity, BuiltDistrict } from '../data/cityWorker';
 import { fireAt, type StateShape } from '../data/state';
-import { blocksOf, BOUNDS_STRIDE, type Blocks } from '../layout/blocks';
+import { blocksOf, distanceTo, type Blocks } from '../layout/blocks';
 import { heightOf } from '../layout/scale';
 import type { City } from '../types';
+import { Detail, formMesh, type FormMesh } from './formMesh';
 import { blockGeometries, type Fields } from './instances';
 import { createMaterial } from './material';
-import { FACADES, wallColor } from './palette';
+import { Order } from './order';
+import { FACADES, srgbToLinear, wallColor } from './palette';
 import depthFragment from './shaders/depth.frag.glsl?raw';
 import pickFragment from './shaders/pick.frag.glsl?raw';
 import fragment from './shaders/building.frag.glsl?raw';
@@ -18,62 +20,22 @@ import { NO_STATE, type Uniforms } from './uniforms';
 
 export const enum Role { None = 0, Selected = 1, Related = 2 }
 
-/** Boxes that make up every building: three stacked tiers, two rooftop units and a mast. See massing.glsl. */
-const PARTS = 6;
-const TIER_PARTS = 3;
-
-/** Per building: plot (x, z, half sizes), two ledges, file, and language + 32 role + 128 district, + VEILED while veils.ts draws it. */
+/** Per building: plot (x, z, half sizes), the tallest it ever is, form, file, and language + 32 role + 128 district, + VEILED while veils.ts draws it. */
 const STRIDE = 8;
-const FIELDS: Fields = [['aRect', 0, 4], ['aLedges', 4, 2], ['aFile', 6, 1], ['aInfo', 7, 1]];
+const FIELDS: Fields = [['aRect', 0, 4], ['aMassing', 4, 2], ['aFile', 6, 1], ['aInfo', 7, 1]];
+const MASSING = 4;
 const INFO = 7;
 const ROLE_UNIT = 32;
 const DISTRICT_UNIT = 128;
 const VEILED = 2 ** 23; // the largest bit that a 32-bit float still counts exactly together with the others
-const MOST_ABOVE_ROOF = 1.11; // masts, see massing.glsl
+const MOST_ABOVE_ROOF = 1.08; // masts, see building.vert.glsl
 const ABOVE_ROOF = 10;
 const BELOW_WATER = 7; // the reflection hangs from the sea and not from the street, so it is that much lower
 
-/** Unit boxes without a bottom: x and z in -1..1, y in 0..1. */
-export function unitBoxes(parts: number): { position: Float32Array; normal: Float32Array; part: Float32Array; index: Uint16Array } {
-  const faces = [
-    { n: [0, 1, 0], c: [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]] },
-    { n: [1, 0, 0], c: [[1, 0, 1], [1, 0, -1], [1, 1, -1], [1, 1, 1]] },
-    { n: [-1, 0, 0], c: [[-1, 0, -1], [-1, 0, 1], [-1, 1, 1], [-1, 1, -1]] },
-    { n: [0, 0, 1], c: [[-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1]] },
-    { n: [0, 0, -1], c: [[1, 0, -1], [-1, 0, -1], [-1, 1, -1], [1, 1, -1]] },
-  ];
-  const position: number[] = [];
-  const normal: number[] = [];
-  const part: number[] = [];
-  const index: number[] = [];
-  for (let p = 0; p < parts; p++) {
-    for (const face of faces) {
-      const v = position.length / 3;
-      for (const corner of face.c) {
-        position.push(...corner);
-        normal.push(...face.n);
-        part.push(p);
-      }
-      index.push(v, v + 1, v + 2, v, v + 2, v + 3);
-    }
-  }
-  return { position: Float32Array.from(position), normal: Float32Array.from(normal), part: Float32Array.from(part), index: Uint16Array.from(index) };
-}
-
-/**
- * Index lists of the parts, one after another: all faces, then four lists of the roofs with only those two walls that
- * an eye beyond a block's corner can see. Walls stand along the axes, so which ones is exact and not a guess.
- */
-const WHOLE = PARTS * 5 * 6;
-const CORNER = PARTS * 3 * 6;
-function facingIndex(all: Uint16Array): Uint16Array {
-  const lists = [...all];
-  // Faces of a box: roof, +x, -x, +z, -z.
-  for (const walls of [[1, 3], [1, 4], [2, 3], [2, 4]]) {
-    for (let part = 0; part < PARTS; part++) for (const face of [0, ...walls]) lists.push(...all.subarray((part * 5 + face) * 6, (part * 5 + face + 1) * 6));
-  }
-  return Uint16Array.from(lists);
-}
+/** Metres from the eye up to which a block is drawn in each level of detail; beyond the last it gets the least. */
+const DETAIL_WITHIN: readonly (readonly [Detail, number])[] = [[Detail.Near, 200], [Detail.Middle, 480], [Detail.Far, 1500]];
+/** At this distance every block counts as equally far. */
+const HORIZON = 9000;
 
 /** Every building of the city, drawn block by block and driven by the state texture. */
 export class Buildings {
@@ -85,6 +47,10 @@ export class Buildings {
   readonly rects: Float32Array;
   private readonly geometries: InstancedBufferGeometry[];
   private readonly blocks: Blocks;
+  /** By `Detail`. */
+  private readonly ranges: FormMesh['ranges'];
+  /** Tallest building per block, in metres. */
+  private readonly tops: number[] = [];
   private readonly instances: InstancedInterleavedBuffer;
   /** Where each file is in `instances`. */
   private readonly slots: Uint32Array;
@@ -112,28 +78,25 @@ export class Buildings {
     blocks.order.forEach((file, slot) => {
       this.slots[file] = slot;
       data.set(rects.subarray(file * 4, file * 4 + 4), slot * STRIDE);
-      data.set(built.ledges.subarray(file * 2, file * 2 + 2), slot * STRIDE + 4);
+      data.set([built.peaks[file], built.forms[file]], slot * STRIDE + MASSING);
       data[slot * STRIDE + 6] = file;
       data[slot * STRIDE + INFO] = Math.min(city.files.lang[file], FACADES.length - 1) + city.files.district[file] * DISTRICT_UNIT;
     });
     this.instances = new InstancedInterleavedBuffer(data, STRIDE);
 
-    const box = unitBoxes(PARTS);
-    const shape = new BufferGeometry();
-    shape.setAttribute('position', new Float32BufferAttribute(box.position, 3));
-    shape.setAttribute('normal', new Float32BufferAttribute(box.normal, 3));
-    shape.setAttribute('aPart', new Float32BufferAttribute(box.part, 1));
-    shape.setIndex(new BufferAttribute(facingIndex(box.index), 1));
+    const { shape, ranges } = formMesh();
+    this.ranges = ranges;
     this.geometries = blockGeometries(shape, this.instances, FIELDS, blocks, (block) => {
       let peak = city.partial ? heightOf(Infinity) : 0;
       for (let slot = blocks.starts[block]; slot < blocks.starts[block + 1]; slot++) peak = Math.max(peak, built.peaks[blocks.order[slot]]);
+      this.tops.push(peak);
       return peak * MOST_ABOVE_ROOF + ABOVE_ROOF;
     });
     for (const { boundingSphere } of this.geometries) boundingSphere!.radius += BELOW_WATER;
 
     const facade = {
-      uWall: { value: FACADES.map((f) => new Vector3(...wallColor(f.color))) },
-      uFacade: { value: FACADES.map((f) => new Vector4(f.bay, f.window[0], f.window[1], f.glass)) },
+      uWall: { value: FACADES.map((f) => new Vector3(...wallColor(f.wall))) },
+      uLine: { value: FACADES.map((f) => new Vector3(...srgbToLinear(f.line))) },
     };
     this.meshes = this.draw(createMaterial(uniforms, { vertex, fragment, uniforms: facade, defines: { COLOR_PASS: 1 } }));
     this.glass = createMaterial(uniforms, { vertex, fragment, uniforms: facade, defines: { COLOR_PASS: 1, GLASS: 1 }, transparent: true, depthWrite: false });
@@ -156,18 +119,17 @@ export class Buildings {
   }
 
   /**
-   * Leave out the walls that nobody at (x, z) can see, and with `bare` everything on the roofs, which is half of all
-   * corners. Call before every pass with a viewpoint of its own.
+   * Choose how much detail each block gets for an eye, and draw near blocks first, so that what they hide is never
+   * shaded. For the light, `eye` is null: a shadow must not depend on where the camera was when it was cast. With `bare`
+   * every building gets the least. Call before every pass with a viewpoint of its own.
    */
-  face(x: number, z: number, bare: boolean): void {
-    const { bounds } = this.blocks;
-    const share = bare ? TIER_PARTS / PARTS : 1; // the tiers come first in every list
-    this.geometries.forEach((geometry, b) => {
-      const o = b * BOUNDS_STRIDE;
-      const east = x > bounds[o + 2];
-      const south = z > bounds[o + 3];
-      if ((east || x < bounds[o]) && (south || z < bounds[o + 1])) geometry.setDrawRange(WHOLE + ((east ? 0 : 2) + (south ? 0 : 1)) * CORNER, CORNER * share);
-      else geometry.setDrawRange(0, WHOLE * share);
+  face(eye: Vector3 | null, bare: boolean): void {
+    this.geometries.forEach((geometry, block) => {
+      const away = eye ? distanceTo(this.blocks, block, eye, this.tops[block]) : 0;
+      const detail = eye ? DETAIL_WITHIN.find(([, metres]) => away < metres)?.[0] : Detail.Shadow;
+      const { start, count } = this.ranges[bare ? Detail.Least : detail ?? Detail.Least];
+      geometry.setDrawRange(start, count);
+      this.meshes[block].renderOrder = Order.Buildings + Math.min(away / HORIZON, 1);
     });
   }
 
@@ -192,7 +154,7 @@ export class Buildings {
     const S = this.shape.snapshots;
     this.texels.set(built.table, built.firstFile * S);
     const data = this.instances.array as Float32Array;
-    for (let row = 0; row < built.rows; row++) data.set(built.ledges.subarray(row * 2, row * 2 + 2), this.slots[built.firstFile + row] * STRIDE + 4);
+    for (let row = 0; row < built.rows; row++) data.set([built.peaks[row], built.forms[row]], this.slots[built.firstFile + row] * STRIDE + MASSING);
     this.instances.addUpdateRange(0, data.length); // a district may be spread over all blocks
     this.instances.needsUpdate = true;
     // Update ranges count array elements, and each must stay within one texture row.
@@ -221,8 +183,8 @@ export class Buildings {
   }
 
   /** What a mesh of single buildings needs to draw them with this vertex shader. */
-  get shapeOfGlass(): { box: ReturnType<typeof unitBoxes>; fields: Fields; stride: number } {
-    return { box: unitBoxes(PARTS), fields: FIELDS, stride: STRIDE };
+  get shapeOfGlass(): { shape: BufferGeometry; fields: Fields; stride: number } {
+    return { shape: formMesh([Detail.Middle]).shape, fields: FIELDS, stride: STRIDE };
   }
 
   copyInstance(file: number, out: Float32Array, at: number): void {

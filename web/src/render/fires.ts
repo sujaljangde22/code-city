@@ -29,20 +29,20 @@ export class Fires {
   readonly glow: Mesh | null = null;
 
   constructor(city: City, built: BuiltCity, uniforms: Uniforms) {
-    const { fires, smokes, layout, ledges } = built;
+    const { fires, smokes, layout, peaks, forms } = built;
     const instanced = (files: Uint32Array, base: Float32BufferAttribute): InstancedBufferGeometry => {
       const geometry = new InstancedBufferGeometry();
       geometry.setAttribute('position', base);
       const rects = new Float32Array(files.length * 4);
-      const steps = new Float32Array(files.length * 2);
+      const massing = new Float32Array(files.length * 2);
       const ids = new Int32Array(files.length * 3);
       files.forEach((file, i) => {
         rects.set(layout.buildings.subarray(file * 4, file * 4 + 4), i * 4);
-        steps.set(ledges.subarray(file * 2, file * 2 + 2), i * 2);
+        massing.set([peaks[file], forms[file]], i * 2);
         ids.set([i, file, city.files.district[file]], i * 3);
       });
       geometry.setAttribute('aRect', new InstancedBufferAttribute(rects, 4));
-      geometry.setAttribute('aLedges', new InstancedBufferAttribute(steps, 2));
+      geometry.setAttribute('aMassing', new InstancedBufferAttribute(massing, 2));
       const idAttribute = new InstancedBufferAttribute(ids, 3);
       idAttribute.gpuType = IntType;
       geometry.setAttribute('aFire', idAttribute);

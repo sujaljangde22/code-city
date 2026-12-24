@@ -5,7 +5,6 @@ import {
 import { coastline } from '../layout/furniture';
 import type { CityLayout } from '../layout/treemap';
 import type { City } from '../types';
-import { unitBoxes } from './buildings';
 import { instancesOf, quadsOf, type Fields } from './instances';
 import { createMaterial } from './material';
 import { Order } from './order';
@@ -14,6 +13,7 @@ import groundVertex from './shaders/ground.vert.glsl?raw';
 import landFragment from './shaders/land.frag.glsl?raw';
 import landVertex from './shaders/land.vert.glsl?raw';
 import waterFragment from './shaders/water.frag.glsl?raw';
+import { unitBox } from './shapes';
 import type { Uniforms } from './uniforms';
 
 const STREET_HALF = 8;
@@ -42,7 +42,7 @@ export class Ground {
     add(Float32Array.of(0, 0, layout.width / 2, layout.depth / 2), 0, Layer.Base);
     const paved = Float32Array.from(slabs.flat());
 
-    const box = unitBoxes(1);
+    const box = unitBox();
     const walls = new BufferGeometry();
     walls.setAttribute('position', new Float32BufferAttribute(box.position, 3));
     walls.setAttribute('normal', new Float32BufferAttribute(box.normal, 3));

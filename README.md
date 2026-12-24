@@ -1,6 +1,6 @@
 # Code City
 
-**Paste a public GitHub repository and walk through its history as a city at night.**
+**Paste a public GitHub repository and walk through its history as a city at dusk.**
 
 [![A flight over the city of vuejs/core](docs/images/flyover.webp)](docs/images/flyover.mp4)
 
@@ -12,10 +12,13 @@ Every building is a file. Press play and the city grows from the first commit to
 | Plot | the largest the file has ever been, so nothing moves when time does |
 | District | a folder or package |
 | Lit windows | recent commits |
+| Glowing lines | their colour is the language |
 | Fire | the tenth of the source files with the most bug fixes so far |
 | Smoke | a model says a bug fix within six months is more likely than not |
 | Amber and blue roads | what the selected file imports, and what imports it |
 | Pink tunnels | files that keep changing together with no import between them |
+
+The fourteen shapes of buildings, the trees and the cars mean nothing. They are there for the look.
 
 It parses Python, JavaScript and TypeScript. Files in other languages stand in the city too, without imports or predictions.
 
@@ -89,11 +92,11 @@ The same commit again takes 1.2 to 1.4 s for django, because it is stored.
 
 | city | buildings | median frame | 95 % of frames below |
 |---|--:|--:|--:|
-| django/django | 7,429 | 4.7 to 7.2 ms | 8.8 ms |
-| synthetic | 10,000 | 4.6 to 7.0 ms | 9.8 ms |
+| django/django | 7,429 | 10.5 to 11.7 ms | 18.2 ms |
+| synthetic | 10,000 | 11.6 to 13.8 ms | 18.0 ms |
 
-The ranges cover orbiting, playback, walking, picking and all at once; the last column is the worst of them. At the display's 60 Hz, one frame
-in about 2,400 came late.
+The ranges cover orbiting, playback, walking, picking and all at once; the last column is the worst of them. In the app itself, where
+the processor and the graphics chip work side by side, none of 4,820 frames came late at the display's 60 Hz.
 
 **Analysis alone**, without the clone: flask 1.2 s, vue 4.1 s, django 26 s, with three parser processes. ([details](docs/benchmarks/engine.md))
 

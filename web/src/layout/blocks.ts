@@ -51,3 +51,13 @@ export function blocksOf(count: number, reach: (item: number, out: Float64Array)
   used.forEach((c, b) => bounds.set(boxes.subarray(c * BOUNDS_STRIDE, (c + 1) * BOUNDS_STRIDE), b * BOUNDS_STRIDE));
   return { order, starts, bounds };
 }
+
+/** Metres from an eye to the nearest point of a block whose buildings reach up to `top`. */
+export function distanceTo({ bounds }: Blocks, block: number, eye: { x: number; y: number; z: number }, top: number): number {
+  const o = block * BOUNDS_STRIDE;
+  return Math.hypot(
+    Math.max(bounds[o] - eye.x, 0, eye.x - bounds[o + 2]),
+    Math.max(0, eye.y - top),
+    Math.max(bounds[o + 1] - eye.z, 0, eye.z - bounds[o + 3]),
+  );
+}

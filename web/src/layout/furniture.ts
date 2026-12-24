@@ -1,37 +1,5 @@
-/** Fixed details derived from the layout: where towers step back, and where street lamps stand. */
-import { NONE, type City } from '../types';
-import { FLOOR_HEIGHT, floorsOf } from './scale';
+/** Fixed details derived from the layout: where street lamps stand, and where the land ends. */
 import type { CityLayout } from './treemap';
-
-/** A ledge above anything that can be built: the building has no setback there. */
-export const NO_LEDGE = 1e4;
-
-function noise(file: number, salt: number): number {
-  let h = Math.imul(file ^ (salt * 0x9e3779b1), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-/**
- * Two setback heights per file, from the tallest it ever was, so they never move while floors come and go.
- * `time` rows belong to files `firstFile ..`; files without rows keep a plain box.
- */
-export function ledgesOf(time: City['time'], firstFile = 0): Float32Array {
-  const rows = time.offsets.length - 1;
-  const ledges = new Float32Array(rows * 2).fill(NO_LEDGE);
-  for (let row = 0; row < rows; row++) {
-    let loc = 0;
-    for (let i = time.offsets[row]; i < time.offsets[row + 1]; i++) if (time.loc[i] !== NONE) loc = Math.max(loc, time.loc[i]);
-    const floors = floorsOf(loc);
-    const file = firstFile + row;
-    const shape = noise(file, 1);
-    if (floors < 9 || shape < 0.28) continue;
-    const first = Math.round(floors * (floors > 20 ? 0.34 + 0.24 * noise(file, 2) : 0.6 + 0.2 * noise(file, 2)));
-    ledges[row * 2] = first * FLOOR_HEIGHT;
-    if (floors > 20 && shape > 0.45) ledges[row * 2 + 1] = Math.round(first + (floors - first) * (0.45 + 0.3 * noise(file, 3))) * FLOOR_HEIGHT;
-  }
-  return ledges;
-}
 
 /** x, z, brightness, reach in metres, and the direction (radians) the arm points in. */
 export const LAMP_STRIDE = 5;

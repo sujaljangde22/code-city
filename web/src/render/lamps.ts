@@ -17,7 +17,7 @@ const FIELDS: Fields = [['aLamp', 0, 3], ['aReach', 3, 1], ['aAngle', 4, 1]];
 const POST_HEIGHT = 7.4;
 const ARM = 1.9;
 /** Beyond this distance in metres a post is much thinner than a pixel. */
-const POSTS_WITHIN = 320;
+const POSTS_WITHIN = 450;
 const CORNERS = Float32Array.of(-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0);
 export const QUAD = Float32Array.of(-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0);
 

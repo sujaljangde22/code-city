@@ -14,6 +14,7 @@ import { Flyover, planFlyover } from './flyover';
 import { Ground } from './ground';
 import { Labels } from './labels';
 import { Lamps } from './lamps';
+import { Life } from './life';
 import { Links } from './links';
 import { TopDownMap } from './topdown';
 import type { Uniforms } from './uniforms';
@@ -22,7 +23,7 @@ import { Veils } from './veils';
 const HIDDEN = 1e9;
 const RISE_SECONDS = 2.1; // see revealed() in state.glsl
 const VEIL_EVERY = 0.12; // seconds
-const VEIL_WITHIN = 1200; // metres: from further away the selected building is a few pixels, whatever stands before it
+const VEIL_WITHIN = 1700; // metres: from further away the selected building is a few pixels, whatever stands before it
 const MAP_MARGIN = 60;
 const MAX_MAP = 2048;
 
@@ -51,6 +52,7 @@ export class CityScene {
   private readonly ground: Ground;
   private readonly lamps: Lamps;
   private readonly fires: Fires;
+  private readonly life: Life;
   private readonly links: Links;
   private readonly labels: Labels;
   private readonly veils: Veils;
@@ -80,6 +82,7 @@ export class CityScene {
     this.ground = new Ground(city, built.layout, uniforms);
     this.lamps = new Lamps(built.lamps, built.layout, uniforms);
     this.fires = new Fires(city, built, uniforms);
+    this.life = new Life(built, uniforms);
     this.links = new Links(city, built.layout, uniforms);
     this.tops = built.districtTops;
     this.veils = new Veils(this.buildings);
@@ -99,7 +102,10 @@ export class CityScene {
     this.fireMap = new TopDownMap(Math.ceil((w * scale) / 4), Math.ceil((d * scale) / 4));
     this.fireMap.setMesh(this.fires.glow);
 
-    this.group.add(...this.buildings.meshes, ...this.ground.meshes, ...this.lamps.posts, this.lamps.glows, ...this.fires.meshes, this.links.group, this.veils.mesh, this.labels.mesh);
+    this.group.add(
+      ...this.buildings.meshes, ...this.life.meshes, ...this.ground.meshes, ...this.lamps.posts, this.lamps.glows, ...this.fires.meshes, this.links.group,
+      this.veils.mesh, this.labels.mesh,
+    );
   }
 
   /**
@@ -120,7 +126,7 @@ export class CityScene {
     uniforms.uFireMap.value = this.fireMap.texture;
     // Haze scales with the city, so a village and a metropolis both fade into their horizon.
     const reach = Math.hypot(this.layout.width, this.layout.depth);
-    uniforms.uFogDensity.value = 1.25 / (reach + 420);
+    uniforms.uFogDensity.value = 0.25 / (reach + 420);
     uniforms.uFogFalloff.value = 1 / (55 + reach * 0.05);
   }
 
@@ -129,21 +135,24 @@ export class CityScene {
   }
 
   get depthMeshes(): readonly Mesh[] {
-    return this.buildings.depthMeshes;
+    return [...this.buildings.depthMeshes, ...this.life.shades];
   }
 
-  /** Leave out what a viewpoint cannot see. Call before every pass that has a new one. */
-  face(eye: Vector3, bare: boolean): void {
-    this.buildings.face(eye.x, eye.z, bare);
+  /** Leave out detail that is too far away for an eye, or for the light (null). Call before every pass that has a new one. */
+  face(eye: Vector3 | null, bare: boolean): void {
+    this.buildings.face(eye, bare);
+    this.life.face(eye, bare);
   }
 
   get mirrored(): Mesh[] {
-    return [...this.buildings.meshes, this.lamps.glows, ...this.fires.meshes];
+    return [...this.buildings.meshes, ...this.life.trees, this.lamps.glows, ...this.fires.meshes];
   }
 
   /** Every mesh a pass may draw, and one for each material that has nothing to draw yet. */
   get everything(): Object3D[] {
-    const meshes = [this.group, ...this.pickMeshes.slice(0, 1), ...this.depthMeshes.slice(0, 1), this.lamps.pools, ...this.links.swatches];
+    const meshes = [
+      this.group, ...this.pickMeshes.slice(0, 1), ...this.buildings.depthMeshes.slice(0, 1), ...this.life.shades.slice(0, 1), this.lamps.pools, ...this.links.swatches,
+    ];
     return this.fires.glow ? [...meshes, this.fires.glow] : meshes;
   }
 
@@ -275,7 +284,7 @@ export class CityScene {
     const height = this.buildings.heightAt(file, time);
     const size = Math.max(buildings[file * 4 + 2], buildings[file * 4 + 3], height * 0.5);
     const target = new Vector3(buildings[file * 4], height * 0.45, buildings[file * 4 + 1]);
-    const distance = 140 + size * 3.2;
+    const distance = 200 + size * 4.6;
     return { target, distance, yaw: this.clearYaw(file, target, distance, from) };
   }
 
@@ -327,6 +336,7 @@ export class CityScene {
   dispose(): void {
     this.group.clear();
     this.buildings.dispose();
+    this.life.dispose();
     this.ground.dispose();
     this.lamps.dispose();
     this.fires.dispose();

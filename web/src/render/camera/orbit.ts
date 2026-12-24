@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { clamp, damping, Pose } from './pose';
+import { clamp, damping, LENS, Pose } from './pose';
 
 export interface Bounds {
   width: number;
@@ -12,8 +12,9 @@ export interface Bounds {
 const MIN_PITCH = 0.035;
 const MAX_PITCH = 1.54;
 const FOCUS_PITCH = [0.52, 0.8] as const;
-const FOV = 42;
-const CLOSEST_OVERVIEW = 130; // metres
+const OVERVIEW_PITCH = 0.17;
+const CLOSEST = 20; // metres
+const CLOSEST_OVERVIEW = 185; // metres
 
 interface OrbitState { target: Vector3; yaw: number; pitch: number; distance: number }
 const state = (): OrbitState => ({ target: new Vector3(), yaw: 0, pitch: 0.5, distance: 500 });
@@ -35,11 +36,16 @@ export class OrbitController {
     return Math.hypot(this.bounds.width, this.bounds.depth);
   }
 
+  /** In metres: from here even the largest city is small in the picture. */
+  private get furthest(): number {
+    return this.reach * 2.9 + 260;
+  }
+
   /** The city seen from a hill: low enough for a skyline, high enough to read the streets. */
   overview(aspect: number): void {
     const { width, depth, tallest } = this.bounds;
     this.goal.yaw = 0.42;
-    this.goal.pitch = 0.285;
+    this.goal.pitch = OVERVIEW_PITCH;
     this.goal.target.set(0, 0, 0);
     // Aim low, for a skyline against the water, unless towers ask for more: then where the city fills the frame best.
     const low = Math.min(tallest * 0.2, Math.max(width, depth) * 0.03);
@@ -58,7 +64,7 @@ export class OrbitController {
   private distanceToShowAll(aspect: number, height: number): number {
     const { goal, bounds: { width, depth, skyline } } = this;
     const [sy, cy, sp, cp] = [Math.sin(goal.yaw), Math.cos(goal.yaw), Math.sin(goal.pitch), Math.cos(goal.pitch)];
-    const up = Math.tan((FOV * Math.PI) / 360);
+    const up = Math.tan((LENS * Math.PI) / 360);
     // A phone held upright may lose the ends of the city: all of it would be a strip too small to read.
     const right = up * aspect * (aspect < 1 ? 1.2 : 0.96);
     let distance = 0;
@@ -100,7 +106,7 @@ export class OrbitController {
   /** `factor` below 1 comes closer. `toward` is a ground point that stays under the cursor. */
   zoom(factor: number, toward?: Vector3): void {
     const before = this.goal.distance;
-    this.goal.distance = clamp(before * factor, 14, this.reach * 1.9 + 260);
+    this.goal.distance = clamp(before * factor, CLOSEST, this.furthest);
     if (toward && factor < 1) this.goal.target.lerp(toward, 1 - this.goal.distance / before);
     this.constrain();
   }
@@ -120,7 +126,7 @@ export class OrbitController {
 
   /** Metres on the ground covered by one CSS pixel at the target. */
   metresPerPixel(height: number): number {
-    return (2 * Math.tan((FOV * Math.PI) / 360) * this.now.distance) / height;
+    return (2 * Math.tan((LENS * Math.PI) / 360) * this.now.distance) / height;
   }
 
   setState(position: Vector3, target: Vector3): void {
@@ -153,7 +159,7 @@ export class OrbitController {
     target.z = clamp(target.z, -depth / 2, depth / 2);
     target.y = clamp(target.y, 0, tallest);
     this.goal.pitch = clamp(this.goal.pitch, MIN_PITCH, MAX_PITCH);
-    this.goal.distance = clamp(this.goal.distance, 14, this.reach * 1.9 + 260);
+    this.goal.distance = clamp(this.goal.distance, CLOSEST, this.furthest);
   }
 
   private place(): void {
@@ -161,6 +167,6 @@ export class OrbitController {
     const flat = Math.cos(pitch) * distance;
     this.eye.set(target.x + Math.sin(yaw) * flat, Math.max(2, target.y + Math.sin(pitch) * distance), target.z + Math.cos(yaw) * flat);
     this.pose.look(this.eye, target);
-    this.pose.fov = FOV;
+    this.pose.fov = LENS;
   }
 }

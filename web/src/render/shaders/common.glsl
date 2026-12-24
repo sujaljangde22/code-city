@@ -38,6 +38,8 @@ float stripes(float x, float a, float b, float w) {
   return (area.y - area.x) / w;
 }
 float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+/** What has nothing to do with the selected file steps back into the dark. */
+vec3 receded(vec3 color, float amount) { return mix(color, color * vec3(0.30, 0.33, 0.37) + vec3(0.0010, 0.0022, 0.0028), amount); }
 
 const float SEA_LEVEL = -3.5;
 uniform float uFlip;  // -1 while drawing the reflection in the water

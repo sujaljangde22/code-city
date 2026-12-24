@@ -40,33 +40,37 @@
 }
 
 .legend dd,
-.legend__walls,
+.legend__languages,
 .legend__note {
   color: var(--text-2);
   font-size: 13.5px;
   line-height: 1.35;
 }
 
-.legend__walls,
+.legend__languages,
 .legend__note {
   margin-top: 9px;
   padding: 10px 8px 0 0;
   border-top: 1px solid var(--rule);
 }
 
-.legend__walls {
+.legend__lines {
   display: flex;
   flex-wrap: wrap;
   gap: 3px 16px;
+  margin-top: 5px;
 }
 
-.legend__wall {
+/* A line of light, as on the buildings. */
+.legend__line {
   display: inline-block;
-  width: 11px;
-  height: 11px;
+  width: 16px;
+  height: 3px;
   margin-right: 7px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
+  border-radius: 2px;
+  background: currentcolor;
+  box-shadow: 0 0 7px currentcolor;
+  vertical-align: middle;
 }
 
 .ink-line {
@@ -454,7 +458,7 @@ dialog::backdrop {
   }
 
   .legend dd,
-  .legend__walls,
+  .legend__languages,
   .legend__note {
     font-size: 13px;
     line-height: 1.3;

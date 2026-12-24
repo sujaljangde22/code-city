@@ -17,6 +17,7 @@ import { Sky } from './sky';
 import { GpuTimer } from './timer';
 import { Uniforms } from './uniforms';
 
+const EXPOSURE = 1.25;
 /** How long signs take to fade in or out, with some to spare. */
 const SETTLE_MS = 1000;
 
@@ -433,7 +434,7 @@ export class CityView implements ICityView {
     if (!still) uniforms.uClock.value += dt; // water, flames, smoke and blinking lights all follow this clock
     // Eyes adapt: the streets get brighter once you stand in them.
     const nearGround = 1 - Math.min(1, Math.max(0, (camera.position.y - 6) / 60));
-    this.post.exposure = 1.35 + 0.45 * nearGround;
+    this.post.exposure = EXPOSURE * (1 + 0.3 * nearGround);
     const { frameInfo } = this;
     frameInfo.dt = dt;
     frameInfo.width = this.width;
@@ -446,7 +447,7 @@ export class CityView implements ICityView {
     this.timer.begin();
     renderer.autoClear = false;
     if (city && (this.shadowsStale || city.isRising(uniforms.uClock.value))) {
-      city.face(this.shadow.camera.position, tier.bare);
+      city.face(null, tier.bare);
       this.shadow.render(renderer);
       this.shadowsStale = false;
     }
@@ -469,6 +470,7 @@ export class CityView implements ICityView {
     // The closest thing in view is about as far as the camera is high; more range near zero is wasted precision.
     camera.near = Math.min(6, Math.max(0.12, camera.position.y * 0.05));
     camera.far = 24_000;
+    uniforms.uNearFar.value.set(camera.near, camera.far);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     uniforms.uInverseView.value.extractRotation(camera.matrixWorld);
@@ -549,7 +551,7 @@ export class CityView implements ICityView {
     const w = this.canvas.width;
     const h = this.canvas.height;
     this.uniforms.uResolution.value.set(w, h);
-    this.post.configure({ width: w, height: h, samples: tier.samples, bloomScale: tier.bloomScale });
+    this.post.configure({ width: w, height: h, samples: tier.samples, bloomScale: tier.bloomScale, shade: tier.shade });
     this.mirror.configure(w, h, tier.mirrorScale);
     this.camera.aspect = this.width / this.height;
     this.setCovered(this.covered);

@@ -5,7 +5,7 @@ Written by `npm run bench` (in `web/`) on 2026-12-24. Do not edit by hand.
 - Apple M5, 16 GB, darwin 27.2.0, Chrome 159.0.8154.113
 - GPU as reported by the driver: `ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)`
 - 1920 x 1080, one device pixel per CSS pixel, quality tier pinned to "high"
-- Load average when it started: 1.8 on 10 cores. Other work on the machine makes every number here worse
+- Load average when it started: 1.9 on 10 cores. Other work on the machine makes every number here worse
 - Cities called *synthetic* are generated (`web/bench/synthetic.ts`); the others are real repositories
 
 ## What a frame costs
@@ -14,16 +14,13 @@ Written by `npm run bench` (in `web/`) on 2026-12-24. Do not edit by hand.
 reading one pixel back. In the app CPU and GPU overlap, so this is an upper bound for what a frame costs. 60 frames a
 second need less than 16.67 ms.
 
-A GPU slows its clock down as soon as it has nothing to do, and the same frame then takes up to twice as long. So frames
-are drawn back to back without a pause, each turn starts with uncounted frames until the clock is up, and the scenarios
-take turns: 4 rounds of 40 frames each. An earlier version of this page paused between frames and measured each scenario
-once. Its numbers were mostly the clock's and cannot be compared with these. GPU timer queries are left out for the same
-reason: they count time at whatever clock the GPU happens to run.
-
-Small cities still show single slow frames, in other scenarios on every run and up to 23 ms, while the large ones stay even. On
-24 December 2026 vuejs/core was no worse after 12 other cities than in a new browser, so nothing piles up. The likely reason is
-the same clock, which a small city does not keep busy; that was not proven. In the app's own loop, three runs with vuejs/core had
-no late frame in 3,615.
+A GPU slows its clock down as soon as it has nothing to do. On 24 December 2026 the same view of a synthetic city of 1,000
+files took 7.5 ms a frame, but 10 to 19 ms for up to 250 frames after a pause of 150 ms. So frames are drawn back to back
+without a pause, each city and each turn starts with uncounted frames until the clock is up, and the scenarios take turns:
+4 rounds of 40 frames each. Earlier versions of this page paused before some of the
+scenarios. Their numbers were partly the clock's and cannot be compared with these. GPU timer queries are left out for the
+same reason: they count time at whatever clock the GPU happens to run. What a visitor sees, with the pauses that a display
+brings, is in the next section.
 
 | scenario | what happens |
 |---|---|
@@ -35,51 +32,51 @@ no late frame in 3,615.
 
 | city | scenario | frame median ms | frame p95 ms | draw calls | triangles |
 |---|---|--:|--:|--:|--:|
-| synthetic, 1,000 files | orbit | 4.50 | 11.90 | 151 | 100,135 |
-| synthetic, 1,000 files | playback | 4.60 | 11.90 | 214 | 133,927 |
-| synthetic, 1,000 files | walk | 4.40 | 7.60 | 81 | 63,701 |
-| synthetic, 1,000 files | pick | 4.30 | 4.80 | 162 | 105,655 |
-| synthetic, 1,000 files | everything | 4.80 | 10.70 | 228 | 145,387 |
-| synthetic, 5,000 files | orbit | 5.00 | 5.60 | 165 | 480,545 |
-| synthetic, 5,000 files | playback | 5.20 | 5.90 | 235 | 627,665 |
-| synthetic, 5,000 files | walk | 4.10 | 4.20 | 69 | 219,125 |
-| synthetic, 5,000 files | pick | 4.90 | 5.10 | 178 | 504,857 |
-| synthetic, 5,000 files | everything | 6.10 | 19.70 | 251 | 695,773 |
-| synthetic, 10,000 files | orbit | 6.40 | 9.80 | 165 | 944,849 |
-| synthetic, 10,000 files | playback | 6.30 | 7.40 | 235 | 1,242,257 |
-| synthetic, 10,000 files | walk | 4.60 | 5.20 | 59 | 335,717 |
-| synthetic, 10,000 files | pick | 6.10 | 7.00 | 176 | 976,817 |
-| synthetic, 10,000 files | everything | 7.00 | 8.20 | 248 | 1,356,161 |
-| django/django | orbit | 5.70 | 8.70 | 165 | 694,247 |
-| django/django | playback | 5.80 | 6.70 | 235 | 915,707 |
-| django/django | walk | 4.70 | 6.10 | 60 | 252,381 |
-| django/django | pick | 5.60 | 7.20 | 175 | 738,467 |
-| django/django | everything | 7.20 | 8.80 | 247 | 1,032,419 |
-| expressjs/express | orbit | 4.10 | 12.20 | 99 | 65,539 |
-| expressjs/express | playback | 3.90 | 4.50 | 131 | 85,915 |
-| expressjs/express | walk | 4.20 | 5.50 | 54 | 41,203 |
-| expressjs/express | pick | 4.00 | 4.30 | 110 | 78,475 |
-| expressjs/express | everything | 4.00 | 11.80 | 148 | 106,391 |
-| pallets/flask | orbit | 8.50 | 11.60 | 86 | 45,413 |
-| pallets/flask | playback | 4.10 | 11.80 | 113 | 56,513 |
-| pallets/flask | walk | 4.50 | 5.80 | 49 | 28,739 |
-| pallets/flask | pick | 4.20 | 4.60 | 96 | 52,217 |
-| pallets/flask | everything | 4.60 | 5.90 | 127 | 70,769 |
-| psf/requests | orbit | 3.40 | 13.30 | 83 | 39,747 |
-| psf/requests | playback | 4.00 | 4.60 | 112 | 45,363 |
-| psf/requests | walk | 5.20 | 5.60 | 78 | 37,577 |
-| psf/requests | pick | 4.60 | 6.00 | 94 | 44,751 |
-| psf/requests | everything | 4.30 | 14.10 | 126 | 58,875 |
-| sujaljangde22/one-more-loop | orbit | 3.80 | 4.10 | 24 | 4,035 |
-| sujaljangde22/one-more-loop | playback | 4.90 | 7.50 | 25 | 3,915 |
-| sujaljangde22/one-more-loop | walk | 6.60 | 10.40 | 23 | 3,911 |
-| sujaljangde22/one-more-loop | pick | 4.10 | 4.60 | 25 | 4,635 |
-| sujaljangde22/one-more-loop | everything | 4.10 | 4.50 | 29 | 5,315 |
-| vuejs/core | orbit | 5.80 | 8.00 | 133 | 89,093 |
-| vuejs/core | playback | 5.70 | 6.50 | 187 | 117,005 |
-| vuejs/core | walk | 6.50 | 7.80 | 76 | 50,165 |
-| vuejs/core | pick | 6.70 | 16.60 | 147 | 96,893 |
-| vuejs/core | everything | 8.60 | 10.20 | 203 | 134,773 |
+| synthetic, 1,000 files | orbit | 7.60 | 7.80 | 263 | 1,254,528 |
+| synthetic, 1,000 files | playback | 7.30 | 7.80 | 381 | 1,993,128 |
+| synthetic, 1,000 files | walk | 8.20 | 9.10 | 100 | 1,178,760 |
+| synthetic, 1,000 files | pick | 7.60 | 7.90 | 280 | 1,416,144 |
+| synthetic, 1,000 files | everything | 7.60 | 9.50 | 401 | 2,160,172 |
+| synthetic, 5,000 files | orbit | 9.00 | 9.30 | 295 | 2,261,666 |
+| synthetic, 5,000 files | playback | 9.40 | 10.60 | 429 | 5,654,190 |
+| synthetic, 5,000 files | walk | 9.50 | 9.70 | 87 | 3,196,232 |
+| synthetic, 5,000 files | pick | 9.10 | 11.30 | 313 | 2,452,730 |
+| synthetic, 5,000 files | everything | 9.70 | 12.30 | 449 | 5,932,066 |
+| synthetic, 10,000 files | orbit | 12.10 | 15.80 | 297 | 4,183,498 |
+| synthetic, 10,000 files | playback | 13.10 | 18.00 | 432 | 11,043,498 |
+| synthetic, 10,000 files | walk | 11.60 | 15.10 | 75 | 4,619,220 |
+| synthetic, 10,000 files | pick | 12.90 | 15.80 | 314 | 4,704,634 |
+| synthetic, 10,000 files | everything | 13.80 | 17.90 | 451 | 11,583,978 |
+| django/django | orbit | 10.50 | 15.00 | 279 | 3,120,504 |
+| django/django | playback | 11.10 | 13.70 | 405 | 8,226,410 |
+| django/django | walk | 10.90 | 17.40 | 76 | 5,134,432 |
+| django/django | pick | 10.50 | 12.80 | 296 | 3,527,148 |
+| django/django | everything | 11.70 | 18.20 | 424 | 8,659,562 |
+| expressjs/express | orbit | 7.60 | 8.90 | 161 | 902,112 |
+| expressjs/express | playback | 7.70 | 9.60 | 228 | 1,360,554 |
+| expressjs/express | walk | 7.80 | 8.30 | 59 | 1,080,612 |
+| expressjs/express | pick | 7.00 | 7.80 | 172 | 1,024,048 |
+| expressjs/express | everything | 7.00 | 8.50 | 242 | 1,533,012 |
+| pallets/flask | orbit | 6.90 | 8.00 | 146 | 676,414 |
+| pallets/flask | playback | 6.90 | 7.70 | 201 | 940,990 |
+| pallets/flask | walk | 7.80 | 9.90 | 55 | 745,684 |
+| pallets/flask | pick | 7.90 | 10.40 | 157 | 757,154 |
+| pallets/flask | everything | 7.40 | 9.00 | 218 | 1,097,172 |
+| psf/requests | orbit | 7.50 | 10.90 | 143 | 505,532 |
+| psf/requests | playback | 6.60 | 10.90 | 201 | 797,468 |
+| psf/requests | walk | 8.00 | 8.90 | 109 | 1,504,900 |
+| psf/requests | pick | 6.10 | 7.10 | 157 | 609,272 |
+| psf/requests | everything | 6.40 | 6.80 | 218 | 904,104 |
+| sujaljangde22/one-more-loop | orbit | 6.60 | 6.90 | 30 | 294,484 |
+| sujaljangde22/one-more-loop | playback | 7.00 | 7.50 | 33 | 326,344 |
+| sujaljangde22/one-more-loop | walk | 9.50 | 11.40 | 26 | 457,708 |
+| sujaljangde22/one-more-loop | pick | 7.90 | 10.60 | 31 | 329,584 |
+| sujaljangde22/one-more-loop | everything | 7.80 | 9.40 | 37 | 364,398 |
+| vuejs/core | orbit | 8.60 | 8.90 | 249 | 1,102,126 |
+| vuejs/core | playback | 8.00 | 9.30 | 360 | 1,746,634 |
+| vuejs/core | walk | 9.00 | 15.70 | 92 | 1,156,496 |
+| vuejs/core | pick | 8.70 | 13.80 | 266 | 1,277,392 |
+| vuejs/core | everything | 7.90 | 8.50 | 380 | 1,928,748 |
 
 ## At the display's rate
 
@@ -88,16 +85,26 @@ comes at least half a period after its turn.
 
 | city | scenario | frames | interval median ms | interval p95 ms | late frames |
 |---|---|--:|--:|--:|--:|
+| synthetic, 1,000 files | orbit | 241 | 16.70 | 16.70 | 0 |
+| synthetic, 1,000 files | playback | 241 | 16.70 | 16.70 | 0 |
+| synthetic, 1,000 files | walk | 241 | 16.70 | 16.70 | 0 |
+| synthetic, 1,000 files | pick | 241 | 16.70 | 16.80 | 0 |
+| synthetic, 1,000 files | everything | 241 | 16.70 | 16.80 | 0 |
+| vuejs/core | orbit | 241 | 16.70 | 16.80 | 0 |
+| vuejs/core | playback | 241 | 16.70 | 16.80 | 0 |
+| vuejs/core | walk | 241 | 16.70 | 16.80 | 0 |
+| vuejs/core | pick | 241 | 16.70 | 16.70 | 0 |
+| vuejs/core | everything | 241 | 16.70 | 16.80 | 0 |
 | synthetic, 10,000 files | orbit | 241 | 16.70 | 16.70 | 0 |
 | synthetic, 10,000 files | playback | 241 | 16.70 | 16.70 | 0 |
-| synthetic, 10,000 files | walk | 241 | 16.70 | 16.80 | 0 |
+| synthetic, 10,000 files | walk | 241 | 16.70 | 16.70 | 0 |
 | synthetic, 10,000 files | pick | 241 | 16.70 | 16.80 | 0 |
-| synthetic, 10,000 files | everything | 241 | 16.70 | 16.80 | 0 |
+| synthetic, 10,000 files | everything | 241 | 16.70 | 16.70 | 0 |
 | django/django | orbit | 241 | 16.70 | 16.70 | 0 |
-| django/django | playback | 241 | 16.70 | 16.70 | 0 |
+| django/django | playback | 241 | 16.70 | 16.80 | 0 |
 | django/django | walk | 241 | 16.70 | 16.70 | 0 |
 | django/django | pick | 241 | 16.70 | 16.70 | 0 |
-| django/django | everything | 240 | 16.70 | 16.80 | 1 |
+| django/django | everything | 241 | 16.70 | 16.70 | 0 |
 
 ## Loading
 
@@ -106,12 +113,12 @@ was blocked while the city was loading. *Texture* is the state texture; *heap* i
 
 | city | files | file KB | decode ms | layout ms | expand ms | until ready ms | longest task ms | texture MB | heap MB |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| synthetic, 1,000 files | 1,000 | 273 | 0.90 | 1.70 | 4.80 | 108.10 | 67.00 | 0.5 | 9.9 |
-| synthetic, 5,000 files | 5,000 | 1330 | 1.40 | 2.20 | 13.00 | 71.60 | 0.00 | 2.3 | 21.7 |
-| synthetic, 10,000 files | 10,000 | 2656 | 2.60 | 2.30 | 23.60 | 85.00 | 0.00 | 4.6 | 60.5 |
-| django/django | 7,429 | 2098 | 3.30 | 2.50 | 17.10 | 73.20 | 0.00 | 3.4 | 38.6 |
-| expressjs/express | 675 | 134 | 0.60 | 0.30 | 3.30 | 40.80 | 0.00 | 0.3 | 24.5 |
-| pallets/flask | 436 | 121 | 0.40 | 0.30 | 1.30 | 44.10 | 0.00 | 0.2 | 9.7 |
-| psf/requests | 364 | 95 | 0.40 | 0.30 | 0.60 | 26.10 | 0.00 | 0.2 | 9.3 |
-| sujaljangde22/one-more-loop | 10 | 2 | 0.00 | 0.10 | 0.00 | 22.10 | 0.00 | 0.0 | 10.5 |
-| vuejs/core | 862 | 300 | 0.80 | 0.20 | 2.40 | 42.70 | 0.00 | 0.4 | 9.8 |
+| synthetic, 1,000 files | 1,000 | 273 | 1.10 | 4.10 | 5.40 | 1648.10 | 56.00 | 0.5 | 10.8 |
+| synthetic, 5,000 files | 5,000 | 1330 | 1.40 | 4.40 | 13.60 | 85.40 | 0.00 | 2.3 | 19.8 |
+| synthetic, 10,000 files | 10,000 | 2656 | 2.80 | 5.40 | 34.20 | 119.90 | 0.00 | 4.6 | 46.8 |
+| django/django | 7,429 | 2098 | 3.60 | 4.90 | 17.00 | 93.60 | 0.00 | 3.4 | 39.5 |
+| expressjs/express | 675 | 134 | 0.60 | 1.90 | 2.60 | 60.20 | 0.00 | 0.3 | 27.2 |
+| pallets/flask | 436 | 121 | 0.40 | 1.50 | 3.30 | 58.80 | 0.00 | 0.2 | 11.6 |
+| psf/requests | 364 | 95 | 0.40 | 0.70 | 0.90 | 55.20 | 0.00 | 0.2 | 11.2 |
+| sujaljangde22/one-more-loop | 10 | 2 | 0.00 | 0.40 | 0.10 | 57.00 | 0.00 | 0.0 | 10.9 |
+| vuejs/core | 862 | 300 | 0.60 | 1.00 | 2.50 | 63.20 | 0.00 | 0.4 | 10.7 |

@@ -6,7 +6,7 @@ uniform mat4 projectionMatrix;
 uniform vec3 cameraPosition;
 in vec4 position;            // quad corner, particle index, kind (0 flame, 1 ember)
 in vec4 aRect;
-in vec2 aLedges;
+in vec2 aMassing;            // the tallest it ever is, form
 in ivec3 aFire;              // place in the list, file, district
 out vec2 vCorner;
 out vec3 vWorld;
@@ -20,23 +20,24 @@ void main() {
   float heat = b.heat;
   if (heat < 0.02 || b.height <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
 
-  uint seed = buildingSeed(aFire.y);
-  int tier = b.height > aLedges.y ? 2 : b.height > aLedges.x ? 1 : 0;
+  Tower tower = towerOf(aFire.y, aRect.zw, aMassing, b.height);
   vec2 roof, center;
-  tierShape(tier, aRect, seed, roof, center);
+  roofShape(tower, roof, center);
+  uint seed = tower.seed;
   uint r = pcg(uint(position.z) * 7919u + seed);
   float spread = min(min(roof.x, roof.y), 14.0);
-  float scale = clamp(spread * 0.85, 3.0, 9.0) * mix(0.55, 1.0, heat);
+  float scale = clamp(spread * 1.25, 4.0, 13.0) * mix(0.55, 1.0, heat);
 
   float rate = mix(0.55, 0.95, unit(pcg(r + 1u)));
   float life = fract(uClock * rate + unit(pcg(r + 2u)));
   uint turn = pcg(r + uint(floor(uClock * rate + unit(pcg(r + 2u)))));
   vec2 at = (vec2(unit(pcg(turn + 3u)), unit(pcg(turn + 4u))) * 2.0 - 1.0);
   bool ember = position.w > 0.5;
-  // Two flames in five stand along the parapet, so the roof's outline burns as well as its middle.
-  bool edge = !ember && unit(pcg(turn + 5u)) < 0.4;
+  // One flame in seven stands along the parapet, so the roof's outline burns as well as its middle.
+  bool edge = !ember && unit(pcg(turn + 5u)) < 0.15;
   if (edge) { if (abs(at.x) * roof.y > abs(at.y) * roof.x) at.x = sign(at.x); else at.y = sign(at.y); }
-  vec3 base = vec3(aRect.x + center.x + at.x * roof.x * (edge ? 0.93 : 0.75), b.height - b.sunk - PARAPET, aRect.y + center.y + at.y * roof.y * (edge ? 0.93 : 0.75));
+  float foot = b.height * (pointed(tower.form) ? 0.90 : 1.0) - b.sunk - PARAPET;  // a pointed roof is widest below its top
+  vec3 base = vec3(aRect.x + center.x + at.x * roof.x * (edge ? 0.93 : 0.75), foot, aRect.y + center.y + at.y * roof.y * (edge ? 0.93 : 0.75));
 
   vec3 p = base;
   float size;

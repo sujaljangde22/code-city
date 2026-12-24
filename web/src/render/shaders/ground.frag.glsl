@@ -67,10 +67,10 @@ void main() {
   if (vLayer > ROAD) albedo = mix(albedo, vec3(0.16), vNormal.y < 0.5 ? 1.0 : (1.0 - smoothstep(0.06, 0.06 + px, rim)) * min(1.0, 0.06 / px));
   albedo *= grain;
 
-  float shadow = moonShadow(vWorld, vNormal);
+  float shadow = keyShadow(vWorld, vNormal);
   vec3 lamps = lampLight(vWorld.xz, 0.0);
   vec3 fire = fireLight(vWorld.xz, 0.0);
-  vec3 incoming = MOONLIGHT * uMoonDir.y * shadow * 0.8 + skyRadiance(vec3(0.0, 1.0, 0.0)) * 1.6 + lamps * 1.9 + fire * 1.6;
+  vec3 incoming = KEY_LIGHT * uKeyDir.y * shadow * 0.8 + skyRadiance(vec3(0.0, 1.0, 0.0)) * 1.8 + lamps * 1.7 + fire * 1.6;
   vec3 color = albedo * incoming;
 
   // Damp asphalt: a faint sheen of sky and lamps at grazing angles.

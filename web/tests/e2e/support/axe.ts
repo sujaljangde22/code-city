@@ -16,7 +16,8 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
 /**
  * Axe gives no verdict on text that stands on a gradient or on the city itself. For those, the picture behind the
  * text is looked at: the text is made invisible with its underline, and its colour is compared with the brightest and
- * the darkest parts of what is left, single sparks aside. An empty field is judged by its placeholder.
+ * the darkest parts of what is left, single sparks aside. Only what lies inside the padding counts, because no letter
+ * can stand where a round corner shows the city. An empty field is judged by its placeholder.
  */
 async function lowContrast(page: Page, selectors: string[]): Promise<string[]> {
   if (selectors.length === 0) return [];
@@ -30,7 +31,13 @@ async function lowContrast(page: Page, selectors: string[]): Promise<string[]> {
     const style = getComputedStyle(element, empty ? '::placeholder' : null);
     const size = Number.parseFloat(style.fontSize);
     const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-    return [{ selector, color: style.color, wanted: large ? 3 : 4.5, x: box.x, y: box.y, width: box.width, height: box.height }];
+    const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(element);
+    const [top, right, bottom, left] = [paddingTop, paddingRight, paddingBottom, paddingLeft].map(Number.parseFloat);
+    return [{
+      selector, color: style.color, wanted: large ? 3 : 4.5,
+      // Whole pixels only: one on the edge shows some of what lies outside.
+      x0: Math.ceil(box.left + left), y0: Math.ceil(box.top + top), x1: Math.floor(box.right - right), y1: Math.floor(box.bottom - bottom),
+    }];
   }), selectors);
 
   const hide = texts.map(({ selector }) => `${selector}, ${selector}::placeholder { color: transparent !important; text-decoration-color: transparent !important }`);
@@ -51,9 +58,9 @@ async function lowContrast(page: Page, selectors: string[]): Promise<string[]> {
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    return texts.flatMap(({ selector, color, wanted, x, y, width, height }) => {
+    return texts.flatMap(({ selector, color, wanted, x0, y0, x1, y1 }) => {
       context.drawImage(image, 0, 0);
-      const { data } = context.getImageData(x, y, Math.max(1, width), Math.max(1, height));
+      const { data } = context.getImageData(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
       const behind = Array.from({ length: data.length / 4 }, (_, i) => luminance(data.subarray(i * 4))).sort((a, b) => a - b);
       context.fillStyle = color;
       context.fillRect(0, 0, 1, 1);

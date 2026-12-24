@@ -213,13 +213,10 @@ function drawAtlas(names: readonly string[]): Atlas {
   names.forEach((name, i) => {
     const [px, py] = spots[i];
     const w = widths[i];
-    g.fillStyle = '#101a21';
+    g.fillStyle = 'rgb(9 14 20 / 74%)';
     g.beginPath();
     g.roundRect(px + 4, py + 4, w - 8, CELL - 8, 22);
     g.fill();
-    g.strokeStyle = '#4a565e';
-    g.lineWidth = 2.5;
-    g.stroke();
     g.fillStyle = '#f3f6f8';
     g.fillText(name, px + w / 2, py + CELL / 2 + 3, w - 40);
     // v runs down the canvas, and the quad's upper edge has the larger corner value.

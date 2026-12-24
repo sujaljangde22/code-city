@@ -4,7 +4,8 @@ uniform float uShadows;      // 0 or 1
 uniform sampler2D uLampMap;  // street lamps seen from above, baked once per city
 uniform sampler2D uFireMap;  // fires seen from above, redrawn while anything burns
 
-float moonShadow(vec3 world, vec3 normal) {
+/** Share of the main light that reaches a point. */
+float keyShadow(vec3 world, vec3 normal) {
   if (uShadows < 0.5) return 1.0;
   vec4 p = uShadowMatrix * vec4(world + normal * 0.7, 1.0);
   if (any(greaterThan(abs(p.xyz - 0.5), vec3(0.5)))) return 1.0;

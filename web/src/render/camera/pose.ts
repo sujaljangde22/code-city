@@ -3,6 +3,9 @@ import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 const UP = new Vector3(0, 1, 0);
 const matrix = new Matrix4();
 
+/** Upright field of view in degrees of the views from outside the city: a long lens keeps towers upright and brings the skyline together. */
+export const LENS = 30;
+
 /** Where the camera is and what it sees. Every controller fills one of these; the rig blends them. */
 export class Pose {
   readonly position = new Vector3();

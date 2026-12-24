@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, Mesh, type RawShaderMaterial, type Vector3 } from 'three';
+import { DynamicDrawUsage, InstancedInterleavedBuffer, Mesh, type BufferGeometry, type RawShaderMaterial, type Vector3 } from 'three';
 import type { Buildings } from './buildings';
 import { instancesOf, type Fields } from './instances';
 import { Order } from './order';
@@ -18,14 +18,9 @@ export class Veils {
   private wanted: ReadonlySet<number> = new Set();
 
   constructor(private readonly buildings: Buildings) {
-    const { box, fields, stride } = buildings.shapeOfGlass;
+    const { shape, fields, stride } = buildings.shapeOfGlass;
     this.stride = stride + 1;
     this.buffer = new InstancedInterleavedBuffer(new Float32Array(MOST * this.stride), this.stride).setUsage(DynamicDrawUsage) as InstancedInterleavedBuffer;
-    const shape = new BufferGeometry();
-    shape.setAttribute('position', new Float32BufferAttribute(box.position, 3));
-    shape.setAttribute('normal', new Float32BufferAttribute(box.normal, 3));
-    shape.setAttribute('aPart', new Float32BufferAttribute(box.part, 1));
-    shape.setIndex(new BufferAttribute(box.index, 1));
     const own: Fields = [...fields, ['aVeil', stride, 1]];
     this.mesh = new Mesh(instancesOf(shape, this.buffer, own, 0, 0), buildings.glass);
     this.mesh.frustumCulled = false;

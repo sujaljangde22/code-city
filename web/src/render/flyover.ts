@@ -84,9 +84,9 @@ export function planFlyover(scene: FlyoverScene): Key[] {
 
   const street = mainStreet(scene);
   if (street) {
-    // Come in from the side that faces the moon.
+    // Fly towards the glow on the horizon, see skyRadiance() in atmosphere.glsl.
     let { from, to } = street;
-    if (to.z + to.x * 0.5 > from.z + from.x * 0.5) [from, to] = [to, from];
+    if (to.z - to.x * 0.38 > from.z - from.x * 0.38) [from, to] = [to, from];
     const along = to.clone().sub(from).normalize();
     const length = from.distanceTo(to);
     const entry = (distance: number, y: number): Vector3 => from.clone().addScaledVector(along, -distance).setY(y);

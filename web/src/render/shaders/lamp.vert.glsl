@@ -21,7 +21,9 @@ void main() {
   float radius = 0.36 * size;
   float drawn = max(radius, 1.25 * uPixelAngle * dist);
   // Far lamps are drawn larger than life, so they give up brightness in return, though not all of it.
-  vPower = aLamp.z * pow(radius / drawn, 0.9) * 8.0;
+  // Those along the quay are dim, or they would draw a bright line around the whole island.
+  bool quay = !small && aLamp.z < 0.8;
+  vPower = aLamp.z * pow(radius / drawn, 1.25) * 7.0 * (quay ? 0.45 : 1.0);
   vCorner = position.xy;
   vWorld = head;
   vec4 at = viewMatrix * vec4(reflected(head), 1.0);

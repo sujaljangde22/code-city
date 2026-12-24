@@ -11,8 +11,11 @@ export const NO_STATE = new DataTexture(new Uint8Array(4), 1, 1, RGBAIntegerForm
 NO_STATE.internalFormat = 'RGBA8UI';
 NO_STATE.needsUpdate = true;
 
-/** The moon stands behind the city as seen from the default camera, so towers get a rim and shadows fall forward. */
-export const MOON_DIRECTION = new Vector3(-0.52, 0.46, -0.72).normalize();
+/**
+ * Where the main light comes from. The sun has set behind the city, as seen from the default camera, but light from there
+ * would leave every wall in view in the shade. So the afterglow comes from beside the camera, as a photographer would have it.
+ */
+export const KEY_DIRECTION = new Vector3(0.80, 0.34, 0.52).normalize();
 
 /** One object per uniform, shared by reference between all materials. Setting it once updates every pass. */
 export class Uniforms {
@@ -31,11 +34,13 @@ export class Uniforms {
   readonly uTanHalfFov = uniform(new Vector2());
   /** How far the middle of the picture is beside the line of sight, at distance 1. */
   readonly uLensShift = uniform(0);
+  /** Distances of the camera's clipping planes, to turn depth back into metres. */
+  readonly uNearFar = uniform(new Vector2(1, 1000));
   /** -1 while the reflection in the water is drawn. */
   readonly uFlip = uniform(1);
   // Air and light
-  readonly uMoonDir = uniform(MOON_DIRECTION);
-  readonly uFogDensity = uniform(0.0004);
+  readonly uKeyDir = uniform(KEY_DIRECTION);
+  readonly uFogDensity = uniform(0.00008);
   readonly uFogFalloff = uniform(0.01);
   readonly uShadowMap = texture();
   readonly uShadowMatrix = uniform(new Matrix4());

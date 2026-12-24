@@ -70,9 +70,21 @@ body[data-screen='building'] .masthead > * {
 }
 
 .hero {
+  position: relative;
+  isolation: isolate;
   width: min(760px, 100%);
   margin: clamp(20px, 7.2vh, 90px) auto 0;
   text-align: center;
+}
+
+/* Shade without an edge, because the evening sky is too bright for white words. */
+.hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: -110px -240px -60px;
+  background: radial-gradient(closest-side, rgb(8 11 20 / 44%), rgb(8 11 20 / 38%) 50%, transparent);
+  content: '';
+  pointer-events: none;
 }
 
 .hero__title {
@@ -83,7 +95,7 @@ body[data-screen='building'] .masthead > * {
 
 .hero__lead {
   margin: 20px 0 32px;
-  color: #d3dde2;
+  color: var(--text);
   font-size: 20px;
 }
 

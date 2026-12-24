@@ -101,6 +101,7 @@ describe('initialTier', () => {
     }
     expect(initialTier(2048, false, '')).toBe(0);
     expect(TIERS[0].bare).toBe(true);
+    expect(TIERS.map(({ shade }) => shade)).toEqual([false, false, true, true, true]);
   });
 });
 
@@ -164,7 +165,8 @@ describe('CityBuilder', () => {
       },
     }) as BuiltDistrict;
     expect(part.rows).toBe(count);
-    expect(part.ledges).toEqual(whole.ledges.slice(firstFile * 2, (firstFile + count) * 2));
+    expect(part.peaks).toEqual(whole.peaks.slice(firstFile, firstFile + count));
+    expect(part.forms).toEqual(whole.forms.slice(firstFile, firstFile + count));
     expect(part.tops).toEqual(whole.districtTops.slice(k * 20, (k + 1) * 20));
   });
 
@@ -188,9 +190,10 @@ describe('shaders', () => {
 });
 
 describe('FACADES', () => {
-  it('has a distinct colour for every language', () => {
-    const colors = FACADES.map((f) => f.color);
-    expect(new Set(colors).size).toBe(colors.length);
-    for (const color of colors) expect(color).toMatch(/^#[0-9a-f]{6}$/);
+  it('has a distinct colour of light for every language', () => {
+    const lines = FACADES.map((f) => f.line);
+    expect(lines).toHaveLength(17);
+    expect(new Set(lines).size).toBe(lines.length);
+    for (const color of FACADES.flatMap((f) => [f.line, f.wall])) expect(color).toMatch(/^#[0-9a-f]{6}$/);
   });
 });

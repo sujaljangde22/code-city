@@ -25,12 +25,12 @@ void main() {
   p.x += tear * 1.9 * height * (1.2 - 0.4 * height);
   // Widest a little above the foot.
   float width = 0.74 * (0.55 + 1.9 * height) * pow(1.0 - height, 1.35) + 0.02;
-  float body = (1.0 - smoothstep(width * 0.1, width, abs(p.x))) * smoothstep(0.0, 0.10, height);
+  float body = (1.0 - smoothstep(0.0, width * 1.15, abs(p.x))) * smoothstep(0.0, 0.10, height);
   float density = body * smoothstep(1.0, 0.40, height + tear * 1.5);
   float fade = smoothstep(0.0, 0.12, vLife) * pow(1.0 - vLife, 0.8);
   float heat = density * fade;
   float hot = clamp(heat * 1.35 - height * 0.38, 0.0, 1.0);
   vec3 color = mix(vec3(0.85, 0.10, 0.012), vec3(1.0, 0.40, 0.055), smoothstep(0.04, 0.42, hot));
   color = mix(color, vec3(1.0, 0.80, 0.36), smoothstep(0.42, 0.95, hot));
-  outColor = vec4(color * heat * (0.55 + 2.0 * hot) * mix(0.7, 1.15, vHeat) * air * mix(1.0, 0.30, uFocus), 0.0);
+  outColor = vec4(color * heat * (0.45 + 1.7 * hot) * mix(0.7, 1.15, vHeat) * air * mix(1.0, 0.30, uFocus), 0.0);
 }

@@ -15,9 +15,9 @@ void main() {
   bool quay = n.y < 0.5;
   vec3 albedo = quay
     ? vec3(0.13, 0.135, 0.135) * (0.6 + 0.6 * fbm(vec2(vWorld.x + vWorld.z, vWorld.y * 3.0) * 0.6))
-    : vec3(0.030, 0.042, 0.032) * (0.6 + 0.9 * fbm(vWorld.xz * 0.12));
+    : vec3(0.034, 0.048, 0.028) * (0.6 + 0.9 * fbm(vWorld.xz * 0.12));
   vec3 lamps = lampLight(vWorld.xz, 0.0);
-  vec3 incoming = MOONLIGHT * max(dot(n, uMoonDir), 0.0) * moonShadow(vWorld, n) * 0.8 + skyRadiance(n) * 1.6 + lamps * 1.6 + fireLight(vWorld.xz, 0.0);
+  vec3 incoming = KEY_LIGHT * max(dot(n, uKeyDir), 0.0) * keyShadow(vWorld, n) * 0.8 + skyRadiance(n) * 1.6 + lamps * 1.4 + fireLight(vWorld.xz, 0.0);
   vec3 color = albedo * incoming;
   float alpha = 1.0;
   if (uGlass > 0.0 && !quay) {

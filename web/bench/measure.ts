@@ -38,10 +38,12 @@ export interface Load {
 
 const TIER = 3;
 /**
- * A GPU lowers its clock within milliseconds of having nothing to do, and needs dozens of frames to come back. The same
- * frame then takes up to twice as long, so every turn of a scenario starts with frames that are drawn but not counted.
+ * A GPU lowers its clock within milliseconds of having nothing to do. The same frame then takes more than twice as long,
+ * for up to 250 frames after a pause of 150 ms. So nothing pauses between the first and the last frame of a city, and
+ * both the city and every turn of a scenario start with frames that are drawn but not counted.
  */
 const WARM_UP = 60;
+const FIRST_WARM_UP = 400;
 const STEP = 1 / 60; // seconds of city time per frame, however long the frame takes
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 /** Lets fences and events through without giving the GPU time to rest, which a timer would. */
@@ -107,6 +109,10 @@ export class Meter {
   async measureFrames(rounds: number, frames: number): Promise<Sample[]> {
     const { view } = this;
     const results = SCENARIOS.map((scenario) => ({ scenario, times: [] as number[], drawCalls: 0, triangles: 0, picks: 0 }));
+    for (let i = 0; i < FIRST_WARM_UP; i++) {
+      view.step(STEP);
+      await yieldNow();
+    }
     for (let round = 0; round < rounds; round++) {
       for (const result of results) {
         const stop = view.on('hover', () => result.picks++);
@@ -169,8 +175,14 @@ export class Meter {
     view.setMode(scenario === 'walk' ? 'walk' : 'orbit');
     view.setTime(city.snapshotCount - 1);
     if (scenario !== 'walk') view.overview();
-    await pause(Math.max(settle, all ? 150 : 0)); // the roads come from the worker
-    if (settle === 0) for (let i = 0; i < 32; i++) view.step(0.1);
+    if (settle > 0) await pause(settle);
+    else {
+      for (const end = performance.now() + (all ? 150 : 0); performance.now() < end;) { // the roads come from the worker
+        view.step(STEP);
+        await yieldNow();
+      }
+      for (let i = 0; i < 32; i++) view.step(0.1);
+    }
     if (scenario === 'walk') window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     return () => {
       if (scenario === 'walk') window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));

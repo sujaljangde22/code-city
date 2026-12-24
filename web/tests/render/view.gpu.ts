@@ -57,6 +57,44 @@ test('scrubbing away and back gives the same picture, also between snapshots', a
   expect((await stillPicture(page)).equals(before)).toBe(true);
 });
 
+test('shadows do not remember from where they were cast', async ({ page }) => {
+  await load(page, 400);
+  /** Moving the camera leaves the shadows alone; moving through time casts them again. */
+  const look = (from: 'hill' | 'street', time?: number): Promise<void> => page.evaluate(({ from, time }) => {
+    const { view } = window.bench;
+    view.setCamera({ mode: 'orbit', position: from === 'hill' ? [160, 190, 330] : [20, 30, 60], target: [0, 10, 0] });
+    if (time !== undefined) view.setTime(time);
+  }, { from, time });
+  await look('hill', 17.4);
+  const before = await stillPicture(page);
+  await look('street', 30);
+  await settle(page);
+  await look('street', 17.4);
+  await settle(page);
+  await look('hill');
+  expect((await stillPicture(page)).equals(before)).toBe(true);
+});
+
+test('shaded corners leave the sea alone up to the horizon', async ({ page }) => {
+  await load(page, 12);
+  await page.evaluate(() => window.bench.view.setCamera({ mode: 'orbit', position: [80, 38, 110], target: [0, 12, 0] }));
+  /** Brightness of the sky, the far shore and the open sea, down to where the quay begins. */
+  const column = async (tier: number): Promise<number[]> => {
+    await page.evaluate((tier) => window.bench.view.pinQuality(tier), tier);
+    const picture = (await stillPicture(page)).toString('base64');
+    return page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { data: pixels } = context.getImageData(Math.round(image.width * 0.1), 0, 1, Math.round(image.height / 3));
+      return Array.from({ length: pixels.length / 4 }, (_, y) => pixels[y * 4] + pixels[y * 4 + 1] + pixels[y * 4 + 2]);
+    }, picture);
+  };
+  const [without, shaded] = [await column(1), await column(2)];
+  expect(shaded.flatMap((light, y) => (light < 0.85 * without[y] ? [y] : []))).toEqual([]);
+});
+
 test('without motion nothing is drawn until something changes', async ({ page }) => {
   await load(page, 400);
   await stillPicture(page);

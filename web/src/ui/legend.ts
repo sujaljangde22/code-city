@@ -8,7 +8,7 @@ import { h, replaceChildren, setText } from './dom';
 import { icon } from './icons';
 import { drawSample, type Sample } from './samples';
 
-const MAX_WALLS = 5;
+const MAX_LANGUAGES = 5;
 
 interface Entry {
   sample: Sample;
@@ -53,7 +53,7 @@ const ENTRIES: Entry[] = [
 
 /** The key to the map. */
 export function createLegend(app: App): HTMLElement {
-  const walls = h('ul', { class: 'legend__walls', 'aria-label': 'Wall colour by language' });
+  const languages = h('ul', { class: 'legend__lines', 'aria-label': 'Colour of the glowing lines, by language' });
   const rows = ENTRIES.map(({ sample, term, meaning, isIn }) => {
     const text = h('dd');
     return { meaning, isIn, text, row: h('div', { class: `legend__row legend__row--${sample}` }, drawSample(sample, 'legend__sample'), h('dt', {}, term), text) };
@@ -61,7 +61,7 @@ export function createLegend(app: App): HTMLElement {
   effect(() => {
     const model = app.model.value;
     if (!model || model.city.partial) return;
-    replaceChildren(walls, ...wallColours(model));
+    replaceChildren(languages, ...lineColours(model));
     for (const { meaning, isIn, text, row } of rows) {
       row.hidden = isIn !== undefined && !isIn(model);
       setText(text, typeof meaning === 'string' ? meaning : meaning(model));
@@ -73,11 +73,11 @@ export function createLegend(app: App): HTMLElement {
     { class: 'legend glass scrolls', 'aria-label': 'Legend', hidden: true },
     h('header', { class: 'legend__header' }, h('h2', {}, 'Legend'), close),
     h('dl', { class: 'legend__list' }, ...rows.map(({ row }) => row)),
-    walls,
+    h('div', { class: 'legend__languages' }, h('p', {}, 'The colour of the glowing lines on a building is its language:'), languages),
     h(
       'p',
       { class: 'legend__note' },
-      'Signs name folders. An empty plot is a file that does not exist at this date. On the timeline, bars above the line are file edits, bars below it are edits made by bug fixes.',
+      'Signs name folders. An empty plot is a file that does not exist at this date. The shape of a building, the trees and the cars mean nothing: they are there for the look. On the timeline, bars above the line are file edits, bars below it are edits made by bug fixes.',
     ),
   );
   effect(() => {
@@ -96,11 +96,11 @@ function hasFires(model: CityModel): boolean {
 }
 
 /** The languages with most files; the rest would only be told apart up close. */
-function wallColours(model: CityModel): HTMLElement[] {
+function lineColours(model: CityModel): HTMLElement[] {
   const counts = new Map<number, number>();
   for (const lang of model.city.files.lang) counts.set(lang, (counts.get(lang) ?? 0) + 1);
   return [...counts]
     .sort((a, b) => b[1] - a[1])
-    .slice(0, MAX_WALLS)
-    .map(([lang]) => h('li', {}, h('span', { class: 'legend__wall', style: `background:${FACADES[lang]?.color}` }), h('span', {}, languageName(lang))));
+    .slice(0, MAX_LANGUAGES)
+    .map(([lang]) => h('li', {}, h('span', { class: 'legend__line', style: `color:${FACADES[lang]?.line}` }), h('span', {}, languageName(lang))));
 }
