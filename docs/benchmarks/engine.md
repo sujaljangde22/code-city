@@ -1,8 +1,7 @@
 # Engine benchmarks
 
-**Preliminary.** Measured on 24 December 2026 on an Apple M5 (10 cores, 16 GB, macOS 27.2.1, git 2.54.0, Python
-3.12.16) while other builds and a virtual machine were running: the load average was between 5 and 20. Repeated runs
-of the same input differ by up to 1.6x, so treat times as rough and repeat them on an idle machine.
+Measured on 24 December 2026 on an Apple M5 (10 cores, 16 GB, macOS 27.2.1, git 2.54.0, Python 3.12.16) with nothing else
+of ours running. The load average was 3.0 before and 5.3 after. Runs of the same input differ by up to 12 %.
 
 ```sh
 cd backend
@@ -29,18 +28,16 @@ Wall and CPU seconds are medians of 3 runs; the stages are from the last run and
 
 | repository | wall s (all runs) | CPU s | history | sizes | parse | coupling | encode | peak MB | raw KB | gzip KB |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| sujaljangde22/one-more-loop | 0.3 (0.2 to 0.3) | 0.2 | 0.06 | 0.03 | 0.02 | 0.00 | 0.00 | 49 | 2 | 1 |
-| pallets/flask | 2.2 (2.0 to 2.4) | 5.9 | 0.76 | 0.09 | 1.38 | 0.01 | 0.02 | 303 | 122 | 43 |
-| psf/requests | 2.9 (2.7 to 3.0) | 7.4 | 0.75 | 0.09 | 1.63 | 0.01 | 0.02 | 305 | 95 | 34 |
-| expressjs/express | 3.0 (2.4 to 3.1) | 7.0 | 0.90 | 0.10 | 1.53 | 0.02 | 0.04 | 303 | 135 | 48 |
-| vuejs/core | 10.2 (8.8 to 10.4) | 29.4 | 1.69 | 0.15 | 8.02 | 0.03 | 0.10 | 434 | 304 | 101 |
-| django/django | 68.7 (49.0 to 78.6) | 163.2 | 11.75 | 0.82 | 35.60 | 0.06 | 0.31 | 1,348 | 2,118 | 588 |
-| django/django, second set | 45.5 (44.4 to 63.3) | 130.3 | 8.52 | 0.87 | 34.06 | 0.10 | 0.46 | 1,317 | 2,118 | 588 |
+| sujaljangde22/one-more-loop | 0.2 (0.20 to 0.21) | 0.1 | 0.04 | 0.02 | 0.01 | 0.00 | 0.00 | 43 | 2 | 1 |
+| pallets/flask | 1.2 (1.14 to 1.23) | 3.0 | 0.41 | 0.04 | 0.61 | 0.00 | 0.01 | 300 | 122 | 43 |
+| psf/requests | 1.2 (1.20 to 1.22) | 3.0 | 0.36 | 0.04 | 0.69 | 0.00 | 0.01 | 304 | 95 | 34 |
+| expressjs/express | 1.0 (0.94 to 1.01) | 2.3 | 0.36 | 0.04 | 0.47 | 0.01 | 0.01 | 300 | 135 | 48 |
+| vuejs/core | 4.1 (3.79 to 4.20) | 12.1 | 0.84 | 0.08 | 2.99 | 0.01 | 0.03 | 444 | 303 | 101 |
+| django/django | 26.4 (24.43 to 27.36) | 73.6 | 6.39 | 0.44 | 20.04 | 0.04 | 0.20 | 1,271 | 2,119 | 588 |
 
 - *Peak MB* is the sum of resident memory over the main process, three parser processes and git, sampled every 50 ms.
   Memory that the processes share is counted once per process, so the real figure is lower.
-- An earlier version of the engine took 25.3 s for django in a single run at a quieter moment. That suggests what an idle machine
-  could do, but it is not a measurement of the current code.
+- On a busy machine (load 5 to 20) the same django runs took 44 to 79 s.
 
 ## Where the time goes
 Parsing dominates. django has 42,351 Python blobs with 636 MB of source. On a sample of 1,059 of them (15.8 MB, one

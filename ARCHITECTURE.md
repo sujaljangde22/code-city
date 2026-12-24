@@ -1,11 +1,11 @@
 # Architecture
 
 ```
-browser ── POST /api/jobs ──▶ FastAPI ──▶ Postgres ◀── worker ──▶ github.com
+browser ── POST /api/jobs ──▶ FastAPI ──▶ Postgres ◀── worker ──▶ gateway ──▶ github.com
    ▲                            │  jobs, events,          │  git clone --bare
-   │◀── SSE + CCTY chunks ──────┘  chunks, cities         └─ sandboxed child: engine
+   │◀── SSE + CCTY chunks ──────┘  chunks, cities         └─ sandboxed child: engine, model
    │
-   └─ Web Worker: decode + treemap ──▶ data texture ──▶ one InstancedMesh, custom GLSL
+   └─ decode ──▶ Web Worker: treemap, state per snapshot ──▶ data texture ──▶ instanced draws, custom GLSL
 ```
 
 | part | where | contract |
@@ -46,15 +46,20 @@ cross-language tests.
 interpolates between two of them. Moving through time changes one uniform. Cost: anything the CPU needs
 (picking, collision) has to use its own path.
 
-**One instanced draw, without `InstancedMesh`.** All buildings are a single `InstancedBufferGeometry` drawn in one call.
+**Instanced draws, without `InstancedMesh`.** Buildings share one `InstancedBufferGeometry` shape and one instance buffer.
 Three.js's `InstancedMesh` adds a 4 x 4 matrix per instance that the CPU would fill in; a building needs only its plot, which
-never changes, and its row in the state texture.
+never changes, and its row in the state texture. The buffer is sorted into at most about 80 square blocks, and each pass draws
+only those it can see. Cost: more draw calls than a single one, though their number depends on blocks and not on files.
+
+**Quality follows measured frame times.** Five tiers trade resolution, shadows, reflection and bloom for speed. A tier that
+proved too slow is not tried again. Without a graphics card the city is drawn only when something changes, so it is usable
+but a large one still moves slowly, and the page says so.
 
 **Postgres is the queue, the event log and the artifact store.** One transaction can finish a job
 and publish its city, and there is one thing to run and back up. `SKIP LOCKED` is ample for jobs that take
 seconds to minutes. Cost: artifacts in `bytea` would not suit gigabytes; at a few hundred KB each they do.
 
-**The worker treats every repository as hostile.** Repository code is never checked out or run; the
+**The worker treats every repository as hostile** ([SECURITY.md](docs/SECURITY.md)). Repository code is never checked out or run; the
 clone is bare and tree-sitter only reads. Analysis runs in a child process with its own limits, so
 a parser crash fails one job and not the worker.
 
@@ -63,3 +68,5 @@ both are in a language we parse. Otherwise the missing import means nothing, and
 
 **The prediction has to beat a sort.** The model is compared with "largest files" and "most-changed files"
 on repositories it never saw, later in time than its training data. If it does not win, the baseline ships.
+It won by a small margin, which the [model card](docs/MODEL_CARD.md) does not hide. The published numbers are tied to a digest
+of the code that computed them, so code that affects them is only changed together with a new evaluation.
