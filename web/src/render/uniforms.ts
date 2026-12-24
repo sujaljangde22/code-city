@@ -22,6 +22,7 @@ export class Uniforms {
   readonly uFilesPerRow = uniform(1);
   readonly uSnapshots = uniform(1);
   readonly uTime = uniform(0);
+  readonly uSmoke = uniform(0);
   readonly uClock = uniform(0);
   // View
   readonly uPixelAngle = uniform(0.001);
@@ -47,6 +48,8 @@ export class Uniforms {
   readonly uGlass = uniform(0);
   readonly uHover = uniform(-1);
   readonly uInteriors = uniform(1);
+  /** 0 = streets without grit, for machines that draw on the processor. */
+  readonly uGrain = uniform(1);
 }
 
 export type UniformName = keyof Uniforms;

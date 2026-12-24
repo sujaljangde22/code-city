@@ -7,7 +7,7 @@ uniform mat4 projectionMatrix;
 in vec3 position;   // unit box corner
 in vec3 normal;
 in vec4 aRect;
-in uvec2 aLayer;    // layer, district
+in vec2 aLayer;     // layer, district
 in float aFile;     // -1 when the instance is not a lot
 
 out vec3 vWorld;

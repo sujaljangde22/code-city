@@ -7,7 +7,8 @@ import { MOON_DIRECTION, type Uniforms } from './uniforms';
 /** Moon shadows of the whole city in one map. The moon never moves, so it is redrawn only while buildings do. */
 export class Shadow {
   private target: WebGLRenderTarget | null = null;
-  private readonly camera = new OrthographicCamera();
+  /** Its position tells from which side the moon shines. */
+  readonly camera = new OrthographicCamera();
   private readonly scene = new Scene();
   private readonly bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
@@ -32,10 +33,10 @@ export class Shadow {
     this.uniforms.uShadowMap.value = depth;
   }
 
-  setCity(mesh: Mesh | null, width: number, depth: number, tallest: number): void {
+  setCity(meshes: readonly Mesh[], width: number, depth: number, tallest: number): void {
     this.scene.clear();
-    if (!mesh) return;
-    this.scene.add(mesh);
+    if (meshes.length === 0) return;
+    for (const mesh of meshes) this.scene.add(mesh);
     const { camera } = this;
     const reach = Math.hypot(width, depth);
     camera.position.copy(MOON_DIRECTION).multiplyScalar(reach + tallest);

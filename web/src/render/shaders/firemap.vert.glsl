@@ -1,7 +1,6 @@
 #include <common>
 #include <state>
 uniform vec4 uMapRect;
-uniform sampler2D uFlames;
 in vec3 position;
 in vec4 aRect;
 in ivec3 aFire;
@@ -10,8 +9,7 @@ flat out float vHeat;
 flat out float vTop;
 void main() {
   Building b = buildingAt(aFire.y, aFire.z);
-  int s0 = int(uTime), s1 = min(s0 + 1, uSnapshots - 1);
-  float heat = mix(texelFetch(uFlames, ivec2(s0, aFire.x), 0).r, texelFetch(uFlames, ivec2(s1, aFire.x), 0).r, fract(uTime)) * b.presence;
+  float heat = b.heat;
   float phase = float(aFire.x) * 2.4;
   vHeat = heat * (0.82 + 0.10 * sin(uClock * 9.0 + phase) + 0.08 * sin(uClock * 14.3 + phase * 1.7));
   vTop = b.height - b.sunk;

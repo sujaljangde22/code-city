@@ -28,6 +28,7 @@ const bench = {
   describeGpu: () => meter.describeGpu(),
   measureLoad: (source: Parameters<Meter['measureLoad']>[0]) => meter.measureLoad(source),
   measureFrames: (...args: Parameters<Meter['measureFrames']>) => meter.measureFrames(...args),
+  measurePaced: (...args: Parameters<Meter['measurePaced']>) => meter.measurePaced(...args),
 };
 export type Bench = typeof bench;
 Object.assign(window, { bench });

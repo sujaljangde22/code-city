@@ -34,8 +34,6 @@ void main() {
   vWorld = p + vec3(aLamp.x, 0.0, aLamp.y);
   vCorner = vec2(position.y, 0.0);
   vPower = 1.0;
-  // Posts are thinner than a pixel beyond a few hundred metres: drop them there.
-  float near = step(distance(vWorld, cameraPosition), 320.0);
-  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0) * near;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 #endif
 }

@@ -1,7 +1,9 @@
 import type { App } from '../app/app';
 import { plural } from '../app/format';
-import { effect } from '../app/signal';
-import { h, setText } from './dom';
+import { effect, signal } from '../app/signal';
+import { preferences } from '../app/storage';
+import { h, replaceChildren, setText, type Child } from './dom';
+import { icon } from './icons';
 
 /** Follows the pointer from its own events, so it never waits for the picking pass that fills it. */
 export function createTooltip(app: App): HTMLElement {
@@ -85,27 +87,55 @@ export function createAnnouncer(app: App): HTMLElement {
   return root;
 }
 
-/** How to move, shown when walking starts; how to stop, shown during a flyover. */
-export function createHint(app: App, hasKeyboard: () => boolean): HTMLElement {
-  const root = h('p', { class: 'hint', hidden: true });
+const HINT_MS = 8000;
+
+/**
+ * One line about what can be done right now. In a visitor's first city it says how to move, until they do;
+ * after that it only speaks when walking or a flyover starts.
+ */
+export function createHint(app: App, canvas: HTMLElement, hasKeyboard: () => boolean): HTMLElement {
+  const text = h('span');
+  const close = h('button', { class: 'icon-button', type: 'button', 'aria-label': 'Close hint', onclick: () => (fresh.value = false) }, icon('close'));
+  const root = h('div', { class: 'hint', role: 'status', hidden: true }, text, close);
+  const fresh = signal(preferences.get('moved') !== 'yes');
   let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const moved = (): void => {
+    if (app.screen.peek().kind === 'exploring') fresh.value = false;
+  };
+  canvas.addEventListener('wheel', moved, { passive: true });
+  canvas.addEventListener('pointermove', (event) => event.buttons > 0 && moved());
+  effect(() => {
+    if (app.selected.value !== null) moved();
+  });
+  effect(() => {
+    if (!fresh.value) preferences.set('moved', 'yes');
+  });
+
   effect(() => {
     clearTimeout(timer);
-    const exploring = app.screen.value.kind === 'exploring';
-    const walking = app.mode.value === 'walk';
-    const flying = app.flyover.value;
-    root.hidden = !exploring || (!walking && !flying);
-    if (root.hidden) return;
-    root.replaceChildren(
-      ...(flying
-        ? hasKeyboard()
-          ? [h('kbd', {}, 'Esc'), ' ends the flyover']
-          : ['Press Flyover again to stop']
-        : [h('kbd', {}, 'W'), h('kbd', {}, 'A'), h('kbd', {}, 'S'), h('kbd', {}, 'D'), ' to walk, move the mouse to look, ', h('kbd', {}, 'V'), ' to go back up']),
-    );
-    timer = setTimeout(() => (root.hidden = true), 8000);
+    const words = hintFor(app, fresh.value, hasKeyboard());
+    root.hidden = words === null || app.toast.value !== null;
+    if (words === null) return;
+    replaceChildren(text, ...words);
+    const passing = app.flyover.value || app.mode.value === 'walk';
+    close.hidden = passing;
+    if (passing) timer = setTimeout(() => (root.hidden = true), HINT_MS);
   });
   return root;
+}
+
+function hintFor(app: App, fresh: boolean, keyboard: boolean): Child[] | null {
+  if (app.screen.value.kind !== 'exploring') return null;
+  const keys = (...names: string[]): HTMLElement[] => names.map((name) => h('kbd', {}, name));
+  if (app.flyover.value) return keyboard ? [...keys('Esc'), ' ends the flyover'] : ['Press Flyover again to stop'];
+  if (app.mode.value === 'walk') return [...keys('W', 'A', 'S', 'D'), ' to walk, move the mouse to look, ', ...keys('V'), ' to go back up'];
+  if (!fresh) return null;
+  return [
+    keyboard
+      ? 'Drag to turn, scroll to come closer, click a building to read its history'
+      : 'Every building is a file. Drag to turn, pinch to come closer, tap one to read its history',
+  ];
 }
 
 export function createContextLost(app: App): HTMLElement {

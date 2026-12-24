@@ -22,8 +22,8 @@ export interface Api {
   /** Null when the server has no city for this repo. */
   city(repo: RepoRef): Promise<CitySummary | null>;
   binary(url: string): Promise<ArrayBuffer>;
-  /** Where the server keeps the city of one exact commit, if it still has it. */
-  cityUrl(repo: RepoRef, sha: string): string;
+  /** Where the server keeps the city of one exact commit, if it still has it: one build, or the newest without `engine`. */
+  cityUrl(repo: RepoRef, sha: string, engine?: string): string;
   eventsUrl(jobId: string): string;
 }
 
@@ -69,7 +69,8 @@ export function createApi(fetcher: typeof fetch = (...args) => fetch(...args)): 
       }
     },
     binary: async (url) => (await request(url, {}, 120_000)).arrayBuffer(),
-    cityUrl: (repo, sha) => `/api/cities/${repo.owner}/${repo.name}/${sha}.bin`,
+    cityUrl: (repo, sha, engine) =>
+      `/api/cities/${repo.owner}/${repo.name}/${sha}.bin${engine === undefined ? '' : `?engine=${encodeURIComponent(engine)}`}`,
     eventsUrl: (jobId) => `/api/jobs/${encodeURIComponent(jobId)}/events`,
   };
 }

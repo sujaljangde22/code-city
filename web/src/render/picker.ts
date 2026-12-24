@@ -26,9 +26,9 @@ export class Picker {
     this.scene.matrixWorldAutoUpdate = false;
   }
 
-  setMesh(mesh: Mesh | null): void {
+  setMeshes(meshes: readonly Mesh[]): void {
     this.scene.clear();
-    if (mesh) this.scene.add(mesh);
+    for (const mesh of meshes) this.scene.add(mesh);
   }
 
   /** CSS pixels relative to the canvas. */

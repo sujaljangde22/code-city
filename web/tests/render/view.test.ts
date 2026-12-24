@@ -32,20 +32,75 @@ describe('Governor', () => {
     expect(governor.level).toBe(3);
   });
 
-  it('ignores a few slow frames, hidden tabs and a busy CPU', () => {
-    const governor = new Governor(3);
-    for (let i = 0; i < 450; i++) governor.frame(i % 10 === 0 ? 60 : 16.7, 12);
-    for (let i = 0; i < 90; i++) governor.frame(1000, 12);
-    feed(governor, 40, 4, 90);
-    expect(governor.level).toBe(3);
+  /** Feeds frame times one by one; returns the tier after each. */
+  const levels = (governor: Governor, frames: number[], gpuMs: number | null = null): number[] =>
+    frames.map((ms) => {
+      governor.frame(ms, gpuMs);
+      return governor.level;
+    });
+  const times = (n: number, ms: number): number[] => Array.from({ length: n }, () => ms);
+
+  it('gives up several tiers after four frames when they crawl, and one when they nearly do', () => {
+    expect(levels(new Governor(3), times(4, 330))).toEqual([3, 3, 3, 0]);
+    expect(levels(new Governor(3), times(4, 5000)).at(-1)).toBe(0);
+    expect(levels(new Governor(3), times(4, 130))).toEqual([3, 3, 3, 1]);
+    expect(levels(new Governor(3), times(4, 90))).toEqual([3, 3, 3, 2]);
   });
 
-  it('stays in range', () => {
-    const governor = new Governor(initialTier(16_384, false));
-    feed(governor, 90, 80, 900);
-    expect(governor.level).toBe(0);
-    expect(initialTier(2048, false)).toBe(0);
-    expect(initialTier(16_384, true)).toBeLessThan(TIERS.length);
+  it('goes by the fastest of the crawling frames, so that one pause among them does not count for more', () => {
+    expect(levels(new Governor(3), [90, 20_000, 90, 90]).at(-1)).toBe(2);
+  });
+
+  it('decides after a second when frames are slow but usable', () => {
+    const after = levels(new Governor(3), times(60, 45));
+    expect(after.indexOf(2)).toBeGreaterThan(9);
+    expect(after.indexOf(2) * 45).toBeLessThan(1100);
+  });
+
+  it('takes no single long frame as evidence, however often one comes', () => {
+    expect(levels(new Governor(3), [...times(20, 16.7), 30_000, ...times(200, 16.7)]).at(-1)).toBe(3);
+    expect(levels(new Governor(3), Array.from({ length: 450 }, (_, i) => (i % 10 === 0 ? 400 : 16.7))).at(-1)).toBe(3);
+    expect(levels(new Governor(3), [2000, 900, 700, 16.7, 2000, 900, 700, 16.7]).at(-1)).toBe(3);
+  });
+
+  it('forgets the frames before the page was hidden', () => {
+    const governor = new Governor(3);
+    levels(governor, times(3, 500));
+    governor.restart(); // what CityView does on visibilitychange
+    expect(levels(governor, times(3, 500)).at(-1)).toBe(3);
+    expect(levels(governor, [500]).at(-1)).toBeLessThan(3);
+  });
+
+  it('keeps its tier when the GPU is waiting for a busy CPU', () => {
+    expect(levels(new Governor(3), times(90, 40), 4).at(-1)).toBe(3);
+    expect(levels(new Governor(3), times(90, 400), 4).at(-1)).toBe(3);
+  });
+
+  it('stays in range and does not move when pinned', () => {
+    expect(levels(new Governor(1), times(900, 400), 380).at(-1)).toBe(0);
+    const pinned = new Governor(0);
+    pinned.pin(4);
+    expect(levels(pinned, times(90, 400)).at(-1)).toBe(4);
+  });
+});
+
+describe('initialTier', () => {
+  const start = (renderer: string, coarse = false): number => initialTier(16_384, coarse, renderer);
+
+  it('is the plainest one when a processor draws', () => {
+    for (const name of [
+      'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)', 'llvmpipe (LLVM 15.0.7, 256 bits)',
+      'Apple Software Renderer', 'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    ]) expect(start(name)).toBe(0);
+  });
+
+  it('is only a hint: a graphics card, or a browser that hides its name, starts high', () => {
+    for (const name of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)', 'WebKit WebGL', 'null', '']) {
+      expect(start(name)).toBe(3);
+      expect(start(name, true)).toBe(1);
+    }
+    expect(initialTier(2048, false, '')).toBe(0);
+    expect(TIERS[0].bare).toBe(true);
   });
 });
 

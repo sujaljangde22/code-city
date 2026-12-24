@@ -1,11 +1,19 @@
 import { Vector3 } from 'three';
 import { clamp, damping, Pose } from './pose';
 
-export interface Bounds { width: number; depth: number; tallest: number }
+export interface Bounds {
+  width: number;
+  depth: number;
+  tallest: number;
+  /** x, y, z of everything the overview has to show: the roofs at their highest ever, so none leaves the frame in time. */
+  skyline: Float32Array;
+}
 
 const MIN_PITCH = 0.035;
 const MAX_PITCH = 1.54;
+const FOCUS_PITCH = [0.52, 0.8] as const;
 const FOV = 42;
+const CLOSEST_OVERVIEW = 130; // metres
 
 interface OrbitState { target: Vector3; yaw: number; pitch: number; distance: number }
 const state = (): OrbitState => ({ target: new Vector3(), yaw: 0, pitch: 0.5, distance: 500 });
@@ -16,7 +24,7 @@ export class OrbitController {
   private readonly now = state();
   private readonly goal = state();
   private readonly eye = new Vector3();
-  private bounds: Bounds = { width: 500, depth: 400, tallest: 100 };
+  private bounds: Bounds = { width: 500, depth: 400, tallest: 100, skyline: new Float32Array(0) };
   smooth = true;
 
   setBounds(bounds: Bounds): void {
@@ -30,12 +38,39 @@ export class OrbitController {
   /** The city seen from a hill: low enough for a skyline, high enough to read the streets. */
   overview(aspect: number): void {
     const { width, depth, tallest } = this.bounds;
-    const fit = Math.max(width / Math.min(aspect, 2.1), depth * 0.9, 150);
-    this.goal.target.set(0, Math.min(tallest * 0.2, fit * 0.03), 0);
     this.goal.yaw = 0.42;
     this.goal.pitch = 0.285;
-    this.goal.distance = fit * 1.36 + 50;
+    this.goal.target.set(0, 0, 0);
+    // Aim low, for a skyline against the water, unless towers ask for more: then where the city fills the frame best.
+    const low = Math.min(tallest * 0.2, Math.max(width, depth) * 0.03);
+    this.goal.distance = Infinity;
+    for (let y = low; y <= Math.max(low, tallest * 0.5); y += Math.max(4, tallest * 0.05)) {
+      const distance = this.distanceToShowAll(aspect, y);
+      if (distance >= this.goal.distance * 0.98) break;
+      this.goal.distance = distance;
+      this.goal.target.y = y;
+    }
+    this.goal.distance = Math.max(CLOSEST_OVERVIEW, this.goal.distance);
     this.settle();
+  }
+
+  /** The least distance from which the whole skyline fits into the frame, aiming `height` metres above the middle. */
+  private distanceToShowAll(aspect: number, height: number): number {
+    const { goal, bounds: { width, depth, skyline } } = this;
+    const [sy, cy, sp, cp] = [Math.sin(goal.yaw), Math.cos(goal.yaw), Math.sin(goal.pitch), Math.cos(goal.pitch)];
+    const up = Math.tan((FOV * Math.PI) / 360);
+    // A phone held upright may lose the ends of the city: all of it would be a strip too small to read.
+    const right = up * aspect * (aspect < 1 ? 1.2 : 0.96);
+    let distance = 0;
+    const show = (x: number, y: number, z: number): void => {
+      const flat = x * sy + z * cy; // towards the eye
+      const near = flat * cp + (y - height) * sp;
+      const high = (y - height) * cp - flat * sp;
+      distance = Math.max(distance, near + Math.abs(x * cy - z * sy) / right, near + Math.abs(high) / (up * 0.92));
+    };
+    for (const x of [-width / 2, width / 2]) for (const z of [-depth / 2, depth / 2]) show(x, 0, z);
+    for (let i = 0; i < skyline.length; i += 3) show(skyline[i], skyline[i + 1], skyline[i + 2]);
+    return distance;
   }
 
   settle(): void {
@@ -70,10 +105,16 @@ export class OrbitController {
     this.constrain();
   }
 
-  focus(target: Vector3, distance: number): void {
+  /** Where `focus` would look from if it kept its direction. */
+  get angles(): { yaw: number; pitch: number } {
+    return { yaw: this.goal.yaw, pitch: clamp(this.goal.pitch, FOCUS_PITCH[0], FOCUS_PITCH[1]) };
+  }
+
+  focus(target: Vector3, distance: number, yaw: number): void {
+    this.goal.yaw = yaw;
     this.goal.target.copy(target);
     this.goal.distance = distance;
-    this.goal.pitch = clamp(this.goal.pitch, 0.3, 0.75);
+    this.goal.pitch = clamp(this.goal.pitch, FOCUS_PITCH[0], FOCUS_PITCH[1]);
     this.constrain();
   }
 

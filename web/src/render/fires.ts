@@ -1,6 +1,6 @@
 import {
-  AddEquation, CustomBlending, DataTexture, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, IntType, MaxEquation, Mesh, NearestFilter,
-  OneFactor, OneMinusSrcAlphaFactor, RedFormat, UnsignedByteType, type RawShaderMaterial,
+  AddEquation, CustomBlending, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, IntType, MaxEquation, Mesh,
+  OneFactor, OneMinusSrcAlphaFactor, type RawShaderMaterial,
 } from 'three';
 import type { BuiltCity } from '../data/cityWorker';
 import type { City } from '../types';
@@ -20,23 +20,16 @@ const EMBERS = 9;
 const PUFFS = 26; // also in smoke.vert.glsl
 
 /**
- * Fire where many bugs were fixed, smoke where the next fix is predicted. Particles have no state: each one's
+ * Fire where many bugs were fixed, smoke where the next fix is likely; data/state.ts has both rules. Particles have no state: each one's
  * place follows from the clock and a seed in the vertex shader, so there is nothing to simulate or upload.
  */
 export class Fires {
   readonly meshes: Mesh[] = [];
   /** One quad per fire for the map of firelight on the ground. */
   readonly glow: Mesh | null = null;
-  private readonly flames: DataTexture;
 
   constructor(city: City, built: BuiltCity, uniforms: Uniforms) {
     const { fires, smokes, layout, ledges } = built;
-    const S = city.snapshotCount;
-    this.flames = new DataTexture(fires.intensity, S, fires.intensity.length / S, RedFormat, UnsignedByteType);
-    this.flames.minFilter = this.flames.magFilter = NearestFilter;
-    this.flames.unpackAlignment = 1;
-    this.flames.needsUpdate = true;
-
     const instanced = (files: Uint32Array, base: Float32BufferAttribute): InstancedBufferGeometry => {
       const geometry = new InstancedBufferGeometry();
       geometry.setAttribute('position', base);
@@ -57,14 +50,13 @@ export class Fires {
       return geometry;
     };
 
-    if (fires.files.length > 0) {
-      const own = { uFlames: { value: this.flames } };
+    if (fires.length > 0) {
       const add = { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, depthWrite: false, transparent: true } as const;
-      const flames = instanced(fires.files, particles(FLAMES, EMBERS));
-      this.meshes.push(this.mesh(flames, createMaterial(uniforms, { vertex: fireVertex, fragment: fireFragment, uniforms: own, ...add }), Order.Fire));
-      const quads = instanced(fires.files, new Float32BufferAttribute(QUAD, 3));
+      const flames = instanced(fires, particles(FLAMES, EMBERS));
+      this.meshes.push(this.mesh(flames, createMaterial(uniforms, { vertex: fireVertex, fragment: fireFragment, ...add }), Order.Fire));
+      const quads = instanced(fires, new Float32BufferAttribute(QUAD, 3));
       // Light adds up; the height it comes from is that of the highest fire around.
-      const splat = createMaterial(uniforms, { vertex: mapVertex, fragment: mapFragment, uniforms: own, ...add, blendEquation: AddEquation, blendEquationAlpha: MaxEquation, depthTest: false });
+      const splat = createMaterial(uniforms, { vertex: mapVertex, fragment: mapFragment, ...add, blendEquation: AddEquation, blendEquationAlpha: MaxEquation, depthTest: false });
       this.glow = this.mesh(quads, splat, 0);
     }
     if (smokes.files.length > 0) {
@@ -85,7 +77,6 @@ export class Fires {
   }
 
   dispose(): void {
-    this.flames.dispose();
     for (const mesh of this.glow ? [...this.meshes, this.glow] : this.meshes) {
       mesh.geometry.dispose();
       (mesh.material as RawShaderMaterial).dispose();

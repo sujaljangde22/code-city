@@ -1,6 +1,7 @@
 import { LinearSRGBColorSpace, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { CityWorker } from '../data/client';
 import type { BuiltCity } from '../data/cityWorker';
+import { smokeShown } from '../data/state';
 import type { CameraMode, CameraState, City, CityViewEvents, DistrictChunk, ICityView } from '../types';
 import { Rig } from './camera/rig';
 import { CityScene, type FrameInfo } from './CityScene';
@@ -9,16 +10,26 @@ import { loadSignFont } from './labels';
 import { Mirror } from './mirror';
 import { Picker } from './picker';
 import { Post } from './post';
-import { Governor, initialTier, TIERS, type Tier } from './quality';
+import { Governor, initialTier, isSoftware, TIERS, type Tier } from './quality';
 import { Shadow } from './shadow';
 import { Sky } from './sky';
 import { GpuTimer } from './timer';
 import { Uniforms } from './uniforms';
 
+/** How long signs take to fade in or out, with some to spare. */
+const SETTLE_MS = 1000;
+
+/** What the driver calls itself. Browsers may hide it. */
+function rendererName(gl: WebGL2RenderingContext): string {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
 type Listener<K extends keyof CityViewEvents> = (event: CityViewEvents[K]) => void;
 
 /** The renderer behind the page: owns the canvas, the frame loop and everything on the GPU. */
 export class CityView implements ICityView {
+  readonly software: boolean;
   private readonly renderer: WebGLRenderer;
   private readonly camera = new PerspectiveCamera(42, 1, 1, 20_000);
   private readonly scene = new Scene();
@@ -55,7 +66,13 @@ export class CityView implements ICityView {
   private width = 1;
   private height = 1;
   private readonly frameInfo: FrameInfo = { dt: 0, camera: this.camera, width: 1, height: 1, onFoot: false, flying: false, still: false };
-  private readonly cursor = { x: 0, y: 0, inside: false, moved: false };
+  /** `stale`: what lies under the cursor may have changed since the last pick. */
+  private readonly cursor = { x: 0, y: 0, inside: false, moved: false, stale: false };
+  /** For drawing on demand: something changed that `seen` does not cover, what the last frame showed, and until when to go on. */
+  private touched = true;
+  private readonly seen = new Float64Array(34);
+  private drawUntil = 0;
+  private drew = false;
   private hovered: number | null = null;
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
@@ -86,14 +103,17 @@ export class CityView implements ICityView {
     this.input = new Input(canvas, this.rig, {
       click: (x, y) => this.picker.request(x, y, (file) => this.choose(file)),
       wheel: (x, y, factor) => this.rig.orbit.zoom(factor, this.groundAt(x, y) ?? undefined),
-      pointer: (x, y) => Object.assign(this.cursor, { x, y, inside: true, moved: true }),
+      pointer: (x, y) => Object.assign(this.cursor, { x, y, inside: true, moved: true, stale: true }),
       leave: () => this.leave(),
       touch: () => this.rig.endShot(),
     });
-    this.governor = new Governor(initialTier(this.renderer.capabilities.maxTextureSize, window.matchMedia('(pointer: coarse)').matches));
+    const name = rendererName(gl);
+    this.software = isSoftware(name);
+    this.governor = new Governor(initialTier(this.renderer.capabilities.maxTextureSize, window.matchMedia('(pointer: coarse)').matches, name));
     this.applyTier();
     this.applyMotionPreference();
     this.motion.addEventListener('change', this.applyMotionPreference);
+    document.addEventListener('visibilitychange', this.visibilityChanged);
     canvas.addEventListener('webglcontextlost', this.contextLost);
     canvas.addEventListener('webglcontextrestored', this.contextRestored);
     this.resizer = new ResizeObserver(() => this.resize());
@@ -134,16 +154,17 @@ export class CityView implements ICityView {
     const selected = same ? previous.selected : null;
     if (previous) this.scene.remove(previous.group);
     this.city = scene;
-    scene.show(this.uniforms.uClock.value, this.motion.matches, same ? previous.revealTimes() : null);
+    scene.show(this.uniforms.uClock.value, this.still, same ? previous.revealTimes() : null);
     previous?.dispose();
     this.scene.add(scene.group);
-    this.picker.setMesh(scene.pickMesh);
-    this.shadow.setCity(scene.depthMesh, scene.layout.width, scene.layout.depth, scene.tallest);
+    this.picker.setMeshes(scene.pickMeshes);
+    this.shadow.setCity(scene.depthMeshes, scene.layout.width, scene.layout.depth, scene.tallest);
     this.mirror.setMeshes(scene.mirrored);
-    this.shadowsStale = true;
-    this.uniforms.uTime.value = Math.min(this.wantedTime, city.snapshotCount - 1);
+    this.shadowsStale = this.touched = true;
+    this.governor.restart(); // the first frames of a city upload it
+    this.applyTime(Math.min(this.wantedTime, city.snapshotCount - 1));
     this.rig.setCity(
-      { width: scene.layout.width, depth: scene.layout.depth, tallest: scene.tallest },
+      { width: scene.layout.width, depth: scene.layout.depth, tallest: scene.tallest, skyline: scene.skyline },
       scene.walkWorld(() => this.uniforms.uTime.value),
       keepCamera,
       this.camera.aspect,
@@ -159,8 +180,8 @@ export class CityView implements ICityView {
       if (epoch !== this.epoch || !this.city) return;
       const built = await this.worker.district(chunk);
       if (epoch !== this.epoch || !this.city) return;
-      this.city.addDistrict(chunk.district, built, this.uniforms.uClock.value, this.motion.matches);
-      this.shadowsStale = true;
+      this.city.addDistrict(chunk.district, built, this.uniforms.uClock.value, this.still);
+      this.shadowsStale = this.touched = true;
     }).catch((error: unknown) => {
       // One bad chunk leaves empty plots until the finished city replaces them.
       console.error('district chunk dropped', error);
@@ -172,9 +193,10 @@ export class CityView implements ICityView {
     this.unselect();
     this.hover(null);
     this.rig.endShot();
-    this.picker.setMesh(null);
-    this.shadow.setCity(null, 0, 0, 0);
+    this.picker.setMeshes([]);
+    this.shadow.setCity([], 0, 0, 0);
     this.mirror.setMeshes([]);
+    this.touched = true;
     if (!this.city) return;
     this.scene.remove(this.city.group);
     this.city.dispose();
@@ -185,9 +207,14 @@ export class CityView implements ICityView {
     this.wantedTime = Math.max(0, Number.isFinite(t) ? t : 0);
     const time = Math.min(this.city ? this.city.city.snapshotCount - 1 : Infinity, this.wantedTime);
     if (time === this.uniforms.uTime.value) return;
-    this.uniforms.uTime.value = time;
+    this.applyTime(time);
     this.shadowsStale = true;
     this.city?.timeChanged(time);
+  }
+
+  private applyTime(time: number): void {
+    this.uniforms.uTime.value = time;
+    this.uniforms.uSmoke.value = this.city ? smokeShown(time, this.city.city.snapshotCount) : 0;
   }
 
   select(file: number | null, options: { focus?: boolean } = {}): void {
@@ -198,8 +225,8 @@ export class CityView implements ICityView {
       this.emit('select', { file });
     }
     if (file !== null && options.focus) {
-      const { target, distance } = this.city.focusOf(file, this.uniforms.uTime.value);
-      this.rig.focus(target, distance);
+      const { target, distance, yaw } = this.city.focusOf(file, this.uniforms.uTime.value, this.rig.orbit.angles);
+      this.rig.focus(target, distance, yaw);
     }
   }
 
@@ -209,16 +236,20 @@ export class CityView implements ICityView {
 
   private unselect(): void {
     this.city?.select(null, this.uniforms.uTime.value);
+    this.touched = true;
   }
 
   /** Mark the file at once; its roads arrive a moment later from the worker. */
   private link(file: number): void {
     const scene = this.city!;
     const request = scene.select(file, this.uniforms.uTime.value);
+    this.touched = true;
     if (!request) return;
     this.worker.routes(request).then(
       (streets) => {
-        if (this.city === scene && scene.selected === file) scene.setStreets(streets);
+        if (this.city !== scene || scene.selected !== file) return;
+        scene.setStreets(streets);
+        this.touched = true;
       },
       (error: unknown) => console.error('roads could not be drawn', error),
     );
@@ -331,20 +362,55 @@ export class CityView implements ICityView {
     this.last = now;
     if (this.lost || !this.ready) return;
     this.frames[this.frameCount++ % this.frames.length] = elapsed;
-    if (this.governor.frame(elapsed, this.timer.lastMs)) this.applyTier();
-    this.render(Math.min(elapsed, 100) / 1000);
+    // The time between two frames is what the first of them took, if that one was drawn.
+    if (this.drew && this.governor.frame(elapsed, this.timer.lastMs)) this.applyTier();
+    const dt = Math.min(elapsed, 100) / 1000;
+    this.advance(dt);
+    this.drew = !this.still || this.changed(now);
+    if (this.drew) this.draw(dt);
+    if (this.city) this.trackCursor();
     if (this.restoring) {
       this.restoring = false;
       this.emit('contextrestored', {});
     }
   };
 
-  private render(dt: number): void {
-    const { renderer, uniforms, camera, city } = this;
-    const still = this.motion.matches;
-    if (!still) uniforms.uClock.value += dt; // water, flames, smoke and blinking lights all follow this clock
+  /** Nothing moves by itself: the visitor prefers it so, or this machine is too slow for it. */
+  private get still(): boolean {
+    return this.motion.matches || this.tier.bare;
+  }
+
+  private advance(dt: number): void {
     this.rig.update(dt);
     this.placeCamera();
+  }
+
+  /** Whether a frame would look different from the last one drawn. Says yes for a while longer, until signs have settled. */
+  private changed(now: number): boolean {
+    const { camera, uniforms, seen } = this;
+    let changed = this.touched;
+    const note = (value: number, i: number): void => {
+      changed ||= Math.abs(value - seen[i]) > 1e-4;
+    };
+    const state = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, uniforms.uTime.value, uniforms.uHover.value];
+    state.forEach(note);
+    if (changed) {
+      seen.set(state);
+      this.touched = false;
+      this.drawUntil = now + SETTLE_MS;
+    }
+    return now < this.drawUntil;
+  }
+
+  private render(dt: number): void {
+    this.advance(dt);
+    this.draw(dt);
+    if (this.city) this.trackCursor();
+  }
+
+  private draw(dt: number): void {
+    const { renderer, uniforms, camera, city, still, tier } = this;
+    if (!still) uniforms.uClock.value += dt; // water, flames, smoke and blinking lights all follow this clock
     // Eyes adapt: the streets get brighter once you stand in them.
     const nearGround = 1 - Math.min(1, Math.max(0, (camera.position.y - 6) / 60));
     this.post.exposure = 1.35 + 0.45 * nearGround;
@@ -360,17 +426,22 @@ export class CityView implements ICityView {
     this.timer.begin();
     renderer.autoClear = false;
     if (city && (this.shadowsStale || city.isRising(uniforms.uClock.value))) {
+      city.face(this.shadow.camera.position, tier.bare);
       this.shadow.render(renderer);
       this.shadowsStale = false;
     }
     city?.renderMaps(renderer);
-    if (city) this.mirror.render(renderer, camera);
+    if (city) {
+      const { x, z } = camera.position;
+      city.face(camera.position, tier.bare);
+      this.mirror.render(renderer, camera, Math.abs(x) < city.layout.width / 2 && Math.abs(z) < city.layout.depth / 2);
+    }
     renderer.setRenderTarget(this.post.target);
     renderer.clear();
     renderer.render(this.scene, camera);
     this.post.render(renderer);
     this.timer.end();
-    if (city) this.trackCursor();
+    this.cursor.stale = true;
   }
 
   private placeCamera(): void {
@@ -391,7 +462,10 @@ export class CityView implements ICityView {
     const walking = this.input.locked;
     const x = walking ? this.width / 2 : cursor.x;
     const y = walking ? this.height / 2 : cursor.y;
-    if ((cursor.inside || walking) && !picker.busy && !this.rig.flying) picker.request(x, y, this.pointAt);
+    if ((cursor.inside || walking) && cursor.stale && !picker.busy && !this.rig.flying) {
+      picker.request(x, y, this.pointAt);
+      cursor.stale = false;
+    }
     picker.update(this.camera, this.width, this.height);
   }
 
@@ -431,7 +505,9 @@ export class CityView implements ICityView {
     const { tier } = this;
     this.shadow.setSize(Math.min(tier.shadowSize, this.renderer.capabilities.maxTextureSize));
     this.uniforms.uInteriors.value = tier.interiors ? 1 : 0;
+    this.uniforms.uGrain.value = tier.bare ? 0 : 1;
     this.shadowsStale = true;
+    this.applyStillness();
     this.resize();
   }
 
@@ -450,13 +526,28 @@ export class CityView implements ICityView {
     this.post.configure({ width: w, height: h, samples: tier.samples, bloomScale: tier.bloomScale });
     this.mirror.configure(w, h, tier.mirrorScale);
     this.camera.aspect = this.width / this.height;
+    this.touched = true;
   }
 
   private applyMotionPreference = (): void => {
-    const still = this.motion.matches;
-    this.rig.reducedMotion = still;
-    this.rig.orbit.smooth = !still;
+    this.rig.reducedMotion = this.motion.matches;
+    this.applyStillness();
+  };
+
+  private applyStillness(): void {
+    const { still } = this;
+    this.rig.orbit.smooth = !still; // easing would spread every step over many slow frames
     this.rig.walk.bob = !still;
+    if (still) this.city?.finishRising(this.uniforms.uClock.value);
+    this.touched = true;
+  }
+
+  /** No frames run while the page is hidden. The gap is not a slow frame, and neither are the ones around it. */
+  private visibilityChanged = (): void => {
+    this.last = 0;
+    this.drew = false;
+    this.governor.restart();
+    this.touched = true;
   };
 
   private contextLost = (event: Event): void => {
@@ -478,7 +569,7 @@ export class CityView implements ICityView {
     this.governor.restart();
     void this.compile(this.city?.everything ?? []).then(() => {
       if (this.lost || this.disposed) return;
-      this.ready = this.restoring = true;
+      this.ready = this.restoring = this.touched = true;
     });
   };
 
@@ -489,6 +580,7 @@ export class CityView implements ICityView {
     this.clear();
     this.resizer.disconnect();
     this.motion.removeEventListener('change', this.applyMotionPreference);
+    document.removeEventListener('visibilitychange', this.visibilityChanged);
     this.canvas.removeEventListener('webglcontextlost', this.contextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.contextRestored);
     this.input.dispose();

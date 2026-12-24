@@ -1,4 +1,5 @@
 import { App } from '../app/app';
+import type { Screen } from '../app/machine';
 import { media } from '../app/media';
 import { computed, effect } from '../app/signal';
 import { decodeCity, decodeDistrict } from '../data/decode';
@@ -7,6 +8,7 @@ import type { ICityView } from '../types';
 import { createFacts, createHelp } from './boards';
 import { bindCameraKeys } from './cameraKeys';
 import { h, setAttribute } from './dom';
+import { createGuide } from './guide';
 import { createSign, createToolbar } from './hud';
 import { createInspector } from './inspector';
 import { createLegend } from './legend';
@@ -32,7 +34,6 @@ export async function mount(
     return;
   }
   const still = media('(prefers-reduced-motion: reduce)');
-  const roomy = media('(min-width: 1200px) and (min-height: 700px)');
   // Walking needs a keyboard and a wide view.
   const small = media('(max-width: 700px)');
   const touch = media('(hover: none)');
@@ -49,6 +50,7 @@ export async function mount(
     decodeCity,
     decodeDistrict,
     base: import.meta.env.BASE_URL,
+    live: import.meta.env['VITE_STATIC'] !== 'true',
     reducedMotion: () => still.peek(),
     canWalk: () => canWalk.peek(),
   });
@@ -58,9 +60,10 @@ export async function mount(
     { class: 'hud' },
     createSign(app),
     createToolbar(app, canWalk),
+    createGuide(app),
     createInspector(app),
-    createLegend(app, () => roomy.peek()),
-    createHint(app, () => canWalk.peek()),
+    createLegend(app),
+    createHint(app, canvas, () => canWalk.peek()),
     createTimeline(app),
   );
   root.append(
@@ -89,13 +92,26 @@ export async function mount(
     document.body.dataset.screen = kind;
   });
   effect(() => {
+    const exploring = app.screen.value.kind === 'exploring';
+    const { activeElement: active } = document;
+    // What was pressed to get here has gone with its screen. Reading goes on at the new heading, or in the city.
+    if (active === document.body || active?.checkVisibility()) return;
+    const heading = [...root.querySelectorAll('h1')].find((element) => element.checkVisibility());
+    if (exploring || !heading) canvas.focus();
+    else {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  });
+  effect(() => {
     document.body.classList.toggle('is-flying', app.flyover.value && app.screen.value.kind === 'exploring');
     document.body.classList.toggle('has-selection', app.selected.value !== null);
   });
   effect(() => {
+    document.title = pageTitle(app.screen.value);
+  });
+  effect(() => {
     const model = app.model.value;
-    const exploring = app.screen.value.kind === 'exploring';
-    document.title = model && exploring ? `${model.repo} · Code City` : 'Code City';
     setAttribute(
       canvas,
       'aria-label',
@@ -104,6 +120,14 @@ export async function mount(
   });
 
   await app.start();
+}
+
+/** The progress of an analysis is in the title, for those who wait in another tab. */
+function pageTitle(screen: Screen): string {
+  const { kind } = screen;
+  if (kind === 'landing') return 'Code City: a repo’s history as a city at night';
+  const { owner, name } = kind === 'failed' ? screen.failure.repo : screen.repo;
+  return `${kind === 'building' ? `${Math.floor(screen.progress * 100)}% ` : ''}${owner}/${name} · Code City`;
 }
 
 function supportsWebGl2(): boolean {

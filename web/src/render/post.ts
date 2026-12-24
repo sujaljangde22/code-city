@@ -9,6 +9,7 @@ import screenVertex from './shaders/screen.vert.glsl?raw';
 import type { Uniforms } from './uniforms';
 
 const BLOOM_LEVELS = 6;
+const BLOOM_STRENGTH = 0.05;
 
 /** A triangle that covers the screen; the vertex shader builds it from gl_VertexID. */
 export function screenTriangle(): BufferGeometry {
@@ -36,7 +37,7 @@ export class Post {
     this.up = createMaterial(uniforms, { ...flat, fragment: bloomFragment, uniforms: source, defines: { UPSAMPLE: 1 }, blending: AdditiveBlending, transparent: true });
     this.composite = createMaterial(uniforms, {
       ...flat, fragment: compositeFragment, blending: NoBlending,
-      uniforms: { uScene: { value: null }, uBloom: { value: null }, uBloomStrength: { value: 0.05 }, uExposure: { value: 1.35 } },
+      uniforms: { uScene: { value: null }, uBloom: { value: null }, uBloomStrength: { value: BLOOM_STRENGTH }, uExposure: { value: 1.35 } },
     });
     this.triangle = new Mesh(screenTriangle(), this.first);
     this.triangle.frustumCulled = false;
@@ -70,17 +71,22 @@ export class Post {
   }
 
   render(renderer: WebGLRenderer): void {
+    renderer.autoClear = false;
+    if (this.bloomScale > 0) this.renderBloom(renderer);
+    const { uScene, uBloom, uBloomStrength } = this.composite.uniforms;
+    uBloomStrength.value = this.bloomScale > 0 ? BLOOM_STRENGTH : 0;
+    uScene.value = this.target.texture;
+    uBloom.value = this.bloom[0].texture;
+    this.draw(renderer, this.composite, null);
+  }
+
+  private renderBloom(renderer: WebGLRenderer): void {
     let source = this.target;
     this.bloom.forEach((target, i) => {
       this.pass(renderer, i === 0 ? this.first : this.down, source, target);
       source = target;
     });
-    renderer.autoClear = false;
     for (let i = this.bloom.length - 1; i > 0; i--) this.pass(renderer, this.up, this.bloom[i], this.bloom[i - 1]);
-    const { uScene, uBloom } = this.composite.uniforms;
-    uScene.value = this.target.texture;
-    uBloom.value = this.bloom[0].texture;
-    this.draw(renderer, this.composite, null);
   }
 
   private pass(renderer: WebGLRenderer, material: RawShaderMaterial, from: WebGLRenderTarget, to: WebGLRenderTarget): void {

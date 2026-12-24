@@ -34,19 +34,52 @@ const load = (page: Page, files: number): Promise<void> => page.evaluate(async (
 }, files);
 /** Long enough for signs to settle; everything else jumps when motion is reduced. */
 const settle = (page: Page): Promise<void> => page.waitForTimeout(900);
+/** The picture once it has stopped changing, however long a busy machine takes to get there. */
+async function stillPicture(page: Page): Promise<Buffer> {
+  await settle(page);
+  let picture = await page.screenshot();
+  for (let i = 0; i < 20; i++) {
+    const next = await page.screenshot();
+    if (next.equals(picture)) return next;
+    picture = next;
+  }
+  throw new Error('the picture never came to rest');
+}
 const memory = (page: Page): Promise<{ geometries: number; textures: number }> => page.evaluate(() => window.bench.view.memory());
 
 test('scrubbing away and back gives the same picture, also between snapshots', async ({ page }) => {
   await load(page, 400);
   await page.evaluate(() => window.bench.view.setTime(17.4));
-  await settle(page);
-  const before = await page.screenshot();
+  const before = await stillPicture(page);
   await page.evaluate(() => window.bench.view.setTime(33.8));
-  await settle(page);
-  expect((await page.screenshot()).equals(before)).toBe(false);
+  expect((await stillPicture(page)).equals(before)).toBe(false);
   await page.evaluate(() => window.bench.view.setTime(17.4));
-  await settle(page);
-  expect((await page.screenshot()).equals(before)).toBe(true);
+  expect((await stillPicture(page)).equals(before)).toBe(true);
+});
+
+test('without motion nothing is drawn until something changes', async ({ page }) => {
+  await load(page, 400);
+  await stillPicture(page);
+  const drawn = (act: string): Promise<number> => page.evaluate(async (name) => {
+    const { view } = window.bench;
+    const gl = document.querySelector<HTMLCanvasElement>('#city')!.getContext('webgl2')!;
+    const { drawArraysInstanced, drawElementsInstanced } = WebGL2RenderingContext.prototype;
+    let calls = 0;
+    gl.drawArraysInstanced = (...args) => (calls++, drawArraysInstanced.apply(gl, args));
+    gl.drawElementsInstanced = (...args) => (calls++, drawElementsInstanced.apply(gl, args));
+    if (name === 'time') view.setTime(12.5);
+    if (name === 'turn') view.turn(0.2);
+    if (name === 'select') view.select(3);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    gl.drawArraysInstanced = drawArraysInstanced;
+    gl.drawElementsInstanced = drawElementsInstanced;
+    return calls;
+  }, act);
+  await expect.poll(() => drawn('nothing')).toBe(0);
+  for (const act of ['time', 'turn', 'select']) {
+    expect(await drawn(act), act).toBeGreaterThan(0);
+  }
+  await expect.poll(() => drawn('nothing')).toBe(0);
 });
 
 test('hover and click find the building under the cursor', async ({ page }) => {

@@ -4,6 +4,7 @@
 
 uniform vec3 cameraPosition;
 uniform float uPixelAngle;
+uniform float uGrain;   // 0 or 1
 uniform float uGlass;   // 0 = solid ground, 1 = seen through to the tunnels
 
 in vec3 vWorld;
@@ -29,11 +30,15 @@ void main() {
   float rim = min(edge.x, edge.y);
   float along = edge.x < edge.y ? vWorld.z : vWorld.x;  // in world metres, so the slabs on both sides of a street dash in step
   float detail = exp(-dist / 160.0);
-  // Three sizes of grit, each gone before it gets smaller than a pixel.
-  vec3 seen = smoothstep(0.8, 0.25, px * vec3(2.3, 19.0, 71.0));
-  float grit = 0.10 * seen.x * (valueNoise(vWorld.xz * 2.3) - 0.5) + 0.26 * seen.y * (valueNoise(vWorld.xz * 19.0) - 0.5);
-  if (seen.z > 0.0) grit += 0.55 * seen.z * (valueNoise(vWorld.xz * 71.0) - 0.5);
-  float grain = (1.0 + grit) * (0.86 + 0.28 * fbm(vWorld.xz * 0.045));
+  float grit = 0.0, grain = 1.0;
+  if (uGrain > 0.5) {
+    // Three sizes of grit, each gone before it gets smaller than a pixel.
+    vec3 seen = smoothstep(0.8, 0.25, px * vec3(2.3, 19.0, 71.0));
+    if (seen.x > 0.0) grit += 0.10 * seen.x * (valueNoise(vWorld.xz * 2.3) - 0.5);
+    if (seen.y > 0.0) grit += 0.26 * seen.y * (valueNoise(vWorld.xz * 19.0) - 0.5);
+    if (seen.z > 0.0) grit += 0.55 * seen.z * (valueNoise(vWorld.xz * 71.0) - 0.5);
+    grain = (1.0 + grit) * (0.86 + 0.28 * fbm(vWorld.xz * 0.045));
+  }
 
   vec3 albedo;
   float gloss = 0.0;
@@ -53,12 +58,13 @@ void main() {
     albedo = vec3(0.082, 0.086, 0.088);
   } else {
     // An empty plot is bare earth with a surveyor's line around it; a used one is paved up to the walls.
-    vec3 earth = vec3(0.040, 0.043, 0.036) * (0.7 + 0.6 * fbm(vWorld.xz * 0.4));
+    vec3 earth = vec3(0.040, 0.043, 0.036) * (uGrain > 0.5 ? 0.7 + 0.6 * fbm(vWorld.xz * 0.4) : 1.0);
     float line = smoothstep(0.35 - px, 0.35, rim) * (1.0 - smoothstep(0.5, 0.5 + px, rim)) * min(1.0, 0.3 / px);
     earth += vec3(0.085, 0.090, 0.080) * line;
     albedo = mix(earth, vec3(0.088, 0.091, 0.092), vPresence);
   }
-  if (vNormal.y < 0.5 && vLayer > ROAD) albedo = vec3(0.16);  // kerbstones
+  // Kerbstones: a district's stand up from the street, the others show only as an edge.
+  if (vLayer > ROAD) albedo = mix(albedo, vec3(0.16), vNormal.y < 0.5 ? 1.0 : (1.0 - smoothstep(0.06, 0.06 + px, rim)) * min(1.0, 0.06 / px));
   albedo *= grain;
 
   float shadow = moonShadow(vWorld, vNormal);
@@ -69,7 +75,7 @@ void main() {
 
   // Damp asphalt: a faint sheen of sky and lamps at grazing angles.
   float fresnel = pow(1.0 - max(view.y, 0.0), 5.0);
-  if (gloss > 0.0) {
+  if (gloss * uGrain > 0.0) {
     // The lamp map tells whether a lamp hangs where the reflected ray reaches 7.3 m. Uneven asphalt only blurs it sideways.
     vec2 ahead = -view.xz / max(view.y, 0.05) * 7.3;
     vec2 uneven = vec2(valueNoise(vWorld.xz * 1.7), valueNoise(vWorld.zx * 1.9 + 31.0)) - 0.5;

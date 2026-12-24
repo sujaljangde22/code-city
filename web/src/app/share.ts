@@ -1,32 +1,46 @@
 import type { CameraState } from '../types';
-import { isRepo } from '../net/repoUrl';
+import { isRepo, type RepoRef } from '../net/repoUrl';
 
 /**
  * Everything a shared link restores, kept in the URL fragment:
- *   #1/pallets/flask/<head sha, base64url>?t=57&d=20190314&c=o,1.5,80,3,0,0,0&f=src/flask/app.py
- * `t` is the exact position on the timeline of that head commit. `d` is its date, for when the repo
- * has since been analysed again and snapshot numbers no longer match.
+ *   #1/pallets/flask/<head sha, base64url>?e=0.2.0&t=57&d=20190314&c=o,1.5,80,3,0,0,0&f=src/flask/app.py
+ * `e` is the engine version: another one can lay the same commit out differently. `t` is the exact position on
+ * the timeline of that build. `d` is its date, for when the build is gone and snapshot numbers no longer match.
+ * `n` tells files apart that had the same path at different times; it is left out for the usual one.
  */
 export interface ShareState {
   owner: string;
   name: string;
   sha: string | null;
+  engine: string | null;
   snapshot: number | null;
   /** Unix seconds, day precision. */
   date: number | null;
   camera: CameraState | null;
   file: string | null;
+  /** Which of the files with that path: see `CityModel.findByPath`. */
+  nth: number;
 }
+
+/** A link that names no engine opens whichever build of the commit there is. */
+export type ShareLink = Omit<ShareState, 'engine' | 'nth'> & Partial<Pick<ShareState, 'engine' | 'nth'>>;
+
+/** A link to a city as a whole. */
+export const plainLink = ({ owner, name }: RepoRef): ShareLink => ({
+  owner, name, sha: null, snapshot: null, date: null, camera: null, file: null,
+});
 
 export type DecodedLink = { ok: true; state: ShareState; damaged: boolean } | { ok: false; reason: 'none' | 'version' | 'malformed' };
 
 const VERSION = '1';
 const LIMIT = 1e6;
 
-export function encodeShare(state: ShareState): string {
+export function encodeShare(state: ShareLink): string {
+  const { engine = null, nth = 0 } = state;
   const path = [VERSION, state.owner, state.name];
   if (state.sha) path.push(hexToBase64Url(state.sha));
   const query: string[] = [];
+  if (engine !== null) query.push(`e=${encodeURIComponent(engine)}`);
   if (state.snapshot !== null) query.push(`t=${short(state.snapshot)}`);
   if (state.date !== null) query.push(`d=${new Date(state.date * 1000).toISOString().slice(0, 10).replaceAll('-', '')}`);
   if (state.camera) {
@@ -34,6 +48,7 @@ export function encodeShare(state: ShareState): string {
     query.push(`c=${mode === 'orbit' ? 'o' : 'w'},${[...position, ...target].map(short).join(',')}`);
   }
   if (state.file !== null) query.push(`f=${escapePath(state.file)}`);
+  if (state.file !== null && nth > 0) query.push(`n=${nth}`);
   return `#${path.join('/')}${query.length > 0 ? `?${query.join('&')}` : ''}`;
 }
 
@@ -62,10 +77,12 @@ export function decodeShare(hash: string): DecodedLink {
     owner,
     name,
     sha: read(sha, base64UrlToHex),
+    engine: read(query.get('e'), (raw) => (/^[\w.-]{1,40}$/.test(raw) ? raw : null)),
     snapshot: read(query.get('t'), (raw) => bounded(raw, 0)),
     date: read(query.get('d'), parseDay),
     camera: read(query.get('c'), parseCamera),
     file: read(query.get('f'), unescapePath),
+    nth: read(query.get('n'), (raw) => (/^\d{1,3}$/.test(raw) ? Number(raw) : null)) ?? 0,
   };
   return { ok: true, state, damaged };
 }

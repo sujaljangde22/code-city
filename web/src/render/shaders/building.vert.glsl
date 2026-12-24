@@ -10,7 +10,12 @@ in vec3 normal;
 in float aPart;
 in vec4 aRect;      // plot centre x, z and half size
 in vec2 aLedges;
-in uvec4 aInfo;     // language, role, district low, district high
+in float aFile;
+in float aInfo;     // language + 32 role + 128 district + 2^23 when drawn as glass instead
+#ifdef GLASS
+in float aVeil;     // 0 solid .. 1 glass
+flat out float vVeil;
+#endif
 
 #ifdef PICKING
 flat out int vFile;
@@ -22,16 +27,21 @@ out vec3 vWorld;
 out vec3 vLocal;            // metres, with y counted from the building's own ground floor
 flat out vec3 vNormal;
 flat out vec4 vBox;         // centre x, z and half size of this part
-flat out vec4 vState;       // lit, fixes, height, presence
+flat out vec4 vState;       // lit, heat, height, presence
 flat out vec2 vSpan;        // bottom and top of this part
 flat out ivec4 vInfo;       // file, language, role, part
 #endif
 
 void main() {
-  int file = gl_InstanceID;
-  int district = int(aInfo.z | (aInfo.w << 8u));
+  int file = int(aFile), info = int(aInfo);
   int part = int(aPart);
-  Building b = buildingAt(file, district);
+  Building b = buildingAt(file, (info >> 7) & 0xffff);
+#if defined(COLOR_PASS) || defined(PICKING)
+  if (info >> 23 == 1) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+#endif
+#ifdef GLASS
+  vVeil = aVeil;
+#endif
   uint seed = buildingSeed(file);
   Part p = placePart(part, position, aRect, aLedges, b.height, seed);
 #ifdef COLOR_PASS
@@ -52,8 +62,8 @@ void main() {
   vLocal = vec3(p.local.x, world.y + b.sunk, p.local.z);
   vNormal = normal;
   vBox = vec4(p.center, p.halfSize);
-  vState = vec4(b.lit, b.fixes, b.height, b.presence);
+  vState = vec4(b.lit, b.heat, b.height, b.presence);
   vSpan = vec2(p.bottom, p.top);
-  vInfo = ivec4(file, int(aInfo.x), int(aInfo.y), part);
+  vInfo = ivec4(file, info & 31, (info >> 5) & 3, part);
 #endif
 }

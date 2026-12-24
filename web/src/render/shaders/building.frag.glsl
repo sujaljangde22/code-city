@@ -17,6 +17,9 @@ flat in vec4 vBox;
 flat in vec4 vState;
 flat in vec2 vSpan;
 flat in ivec4 vInfo;
+#ifdef GLASS
+flat in float vVeil;
+#endif
 
 layout(location = 0) out vec4 outColor;
 
@@ -89,8 +92,8 @@ void main() {
   float open = roof ? 1.0 : mix(0.45, 1.0, smoothstep(0.0, 40.0, vWorld.y));
   vec3 sky = skyRadiance(normalize(n + vec3(0.0, 0.35, 0.0))) * 3.4 * open;
   vec2 outside = vWorld.xz + n.xz * 2.5;
-  vec3 street = lampLight(outside, vWorld.y) + fireLight(outside, vWorld.y);
-  vec3 incoming = MOONLIGHT * moon + sky + street * (roof ? 0.15 : 0.8);
+  vec3 street = lampLight(outside, vWorld.y) * (roof ? 0.15 : 0.8) + fireLight(outside, vWorld.y) * (roof ? 1.1 : 0.8);
+  vec3 incoming = MOONLIGHT * moon + sky + street;
 
   vec3 color;
   vec3 glow = vec3(0.0);
@@ -174,19 +177,38 @@ void main() {
     color = mix(color, pane, glass) + bulbs * (1.0 - glass) * 0.05 * spill * inFace;
   }
 
-  // Files with many fixes carry their scars: soot above the windows.
-  color *= 1.0 - 0.45 * smoothstep(4.0, 40.0, vState.y) * smoothstep(0.3, 1.0, vLocal.y / max(vState.z, 1.0));
+  if (vState.y > 0.0 && !roof && part < 3) {
+    // The floors under a fire burn behind their windows, the top one most.
+    float below = (vState.z - vLocal.y) / FLOOR_HEIGHT;
+    float flicker = 0.65 + 0.7 * valueNoise(vec2(dot(vLocal.xz, vec2(0.45)) + float(file), uClock * 3.1 - vLocal.y * 0.5));
+    glow = mix(glow, vec3(2.3, 0.62, 0.10) * flicker * min(luminance(glow) * 2.0 + 0.10, 1.2), vState.y * (1.0 - smoothstep(0.8, 3.2, below)));
+  }
+  // A burning building is black with soot towards the top.
+  color *= 1.0 - 0.45 * vState.y * smoothstep(0.3, 1.0, vLocal.y / max(vState.z, 1.0));
   color += glow;
 
+  // The selected building is floodlit from the pavement, like a monument.
+  if (role == ROLE_SELECTED) color += wall * vec3(1.0, 0.88, 0.70) * uFocus * (roof ? 0.35 : 0.30 + 1.5 * exp(-vWorld.y / (6.0 + 0.4 * vState.z)));
   float recede = uFocus * (role == 0 ? 1.0 : 0.0);
-  color = mix(color, color * vec3(0.10, 0.13, 0.15) + vec3(0.0010, 0.0022, 0.0028), recede);
-  if (file == uHover || role != 0) {
+  color = mix(color, color * vec3(0.24, 0.29, 0.32) + vec3(0.0010, 0.0022, 0.0028), recede);
+#ifdef GLASS
+  bool outlined = true;
+#else
+  bool outlined = file == uHover || role != 0;
+#endif
+  float alpha = 1.0;
+  if (outlined) {
     vec3 e = vec3(vBox.zw - abs(inPart), min(vLocal.y - vSpan.x, vSpan.y - vLocal.y));
     float line = roof ? min(e.x, e.y) : min(abs(n.x) > 0.5 ? e.y : e.x, e.z);
     float px = max(dist * uPixelAngle, 0.02);
     float outline = (1.0 - smoothstep(px * 1.0, px * 2.2, line)) * (part < 3 ? 1.0 : 0.0);
+#ifdef GLASS
+    color = mix(color, vec3(0.07, 0.11, 0.115), vVeil * 0.8);
+    alpha = mix(1.0, 0.06 + 0.34 * outline, vVeil);
+#else
     float strength = file == uHover ? 1.0 : (role == ROLE_SELECTED ? 1.0 : 0.35) * uFocus;
     color += (vec3(0.55, 0.62, 0.60) * outline + wall * 0.02) * strength;
+#endif
   }
-  outColor = vec4(applyFog(color, cameraPosition, vWorld), 1.0);
+  outColor = vec4(applyFog(color, cameraPosition, vWorld), alpha);
 }

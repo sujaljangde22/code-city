@@ -20,8 +20,16 @@ export interface WalkWorld {
   districts: Float32Array;
 }
 
-/** The nearest spot on a pavement beside a street, and the direction along it closest to `heading`. */
-export function streetEntry(districts: Float32Array, x: number, z: number, heading: number): { x: number; z: number; yaw: number } {
+/**
+ * A spot on a pavement beside a street and the direction along it closest to `heading`: near (x, z), but rather a bit
+ * further away than where nothing stands.
+ */
+export function streetEntry({ districts, grid, stands }: Pick<WalkWorld, 'districts' | 'grid' | 'stands'>, x: number, z: number, heading: number): { x: number; z: number; yaw: number } {
+  const seen = new Uint32Array(LIVELY);
+  const buildingsAhead = (px: number, pz: number, yaw: number): number => {
+    const n = grid.near(px - Math.sin(yaw) * VISTA, pz - Math.cos(yaw) * VISTA, VISTA, seen);
+    return new Set(seen.subarray(0, n).filter(stands)).size;
+  };
   let best = { x, z, yaw: heading };
   let nearest = Infinity;
   for (let i = 0; i < districts.length; i += 4) {
@@ -30,16 +38,22 @@ export function streetEntry(districts: Float32Array, x: number, z: number, headi
     for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = nx !== 0 ? cx + nx * (hw + KERB) : clamp(x, cx - hw * 0.8, cx + hw * 0.8);
       const pz = nz !== 0 ? cz + nz * (hd + KERB) : clamp(z, cz - hd * 0.8, cz + hd * 0.8);
+      const along = nx !== 0 ? 0 : Math.PI / 2;
+      const yaw = Math.cos(along - heading) >= 0 ? along : along + Math.PI;
       const distance = Math.hypot(px - x, pz - z);
       if (distance >= nearest) continue;
-      nearest = distance;
-      const along = nx !== 0 ? 0 : Math.PI / 2;
-      best = { x: px, z: pz, yaw: Math.cos(along - heading) >= 0 ? along : along + Math.PI };
+      const detour = distance + WORTH * (1 - Math.min(1, buildingsAhead(px, pz, yaw) / LIVELY));
+      if (detour >= nearest) continue;
+      nearest = detour;
+      best = { x: px, z: pz, yaw };
     }
   }
   return best;
 }
 const KERB = 2.5;
+const VISTA = 45; // metres: half of how far ahead a street is judged
+const LIVELY = 24; // buildings: more do not make a street livelier
+const WORTH = 500; // metres one would go for a lively street instead of an empty one
 
 /** A person on foot: looks with the mouse, moves with the keys, slides along walls. */
 export class WalkController {

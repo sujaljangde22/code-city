@@ -50,10 +50,11 @@ describe('building', () => {
     expect(state).toMatchObject({ stage: 'sizes', progress: 1 });
   });
 
-  it('forgets the partial city when an attempt is void', () => {
-    let state = advance(startBuilding(job), { type: 'skeleton', districts: 3 });
+  it('forgets the partial city when an attempt is void, but not how far it got', () => {
+    let state = advance(startBuilding(job), { type: 'progress', stage: 'sizes', progress: 0.4, message: '' });
+    state = advance(state, { type: 'skeleton', districts: 3 });
     state = advance(advance(state, { type: 'district' }), { type: 'retry', attempt: 2 });
-    expect(state).toMatchObject({ attempt: 2, stage: 'queued', progress: 0, districts: 0, raised: 0 });
+    expect(state).toMatchObject({ attempt: 2, stage: 'queued', progress: 0.4, districts: 0, raised: 0 });
   });
 });
 

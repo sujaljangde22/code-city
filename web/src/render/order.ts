@@ -6,6 +6,7 @@ export const enum Order {
   Water = 30,
   Sky = 40,
   Roads = 50,
+  Glass = 55,
   Lamps = 60,
   Smoke = 70,
   Fire = 71,

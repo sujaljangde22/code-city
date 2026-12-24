@@ -67,6 +67,8 @@ export interface CityViewEvents {
 
 /** Everything the UI may ask of the renderer. Implemented by `render/CityView.ts`. */
 export interface ICityView {
+  /** The browser draws on the processor, because there is no graphics card it can use. */
+  readonly software: boolean;
   /** Replace the city. `keepCamera` is for swapping a finished city over its own partial one. */
   setCity(city: City, options?: { keepCamera?: boolean }): Promise<void>;
   /** Raise one district of a partial city. */

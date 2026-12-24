@@ -145,6 +145,10 @@
   min-width: 9ch;
 }
 
+.directory__all {
+  margin-top: 6px;
+}
+
 .start__offline {
   margin-top: 16px;
   color: var(--text-2);
@@ -161,6 +165,10 @@
   border-radius: 5px;
   background: var(--ink-1);
   font: 500 19px/1.2 var(--sign);
+}
+
+.caption__wait {
+  color: var(--text-2);
 }
 
 .caption__date {
@@ -392,5 +400,29 @@
 
   .line__stop {
     padding-bottom: 6px;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 500px) {
+  .start {
+    padding-block: 20px;
+  }
+
+  .plate--wordmark {
+    font-size: 40px;
+  }
+
+  .start__lead {
+    margin-top: 12px;
+    font-size: 17px;
+  }
+
+  .entry,
+  .start__directory {
+    margin-top: 14px;
+  }
+
+  .directory__row {
+    min-height: 44px;
   }
 }

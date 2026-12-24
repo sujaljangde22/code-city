@@ -81,13 +81,22 @@ export class CityModel {
     return [...seen];
   }
 
-  findByPath(path: string): number | null {
-    let former: number | null = null;
+  /**
+   * By current path, else by a former one. A file that was deleted and made again is two buildings with one
+   * path: the living one comes first, and `nth` reaches the others.
+   */
+  findByPath(path: string, nth = 0): number | null {
+    const same = this.#samePath(path);
+    if (same.length > 0) return same[nth] ?? same[0];
     for (let file = 0; file < this.city.fileCount; file++) {
-      if (this.path(file) === path) return file;
-      if (former === null && this.otherPaths(file, this.lastSnapshot).includes(path)) former = file;
+      if (this.otherPaths(file, this.lastSnapshot).includes(path)) return file;
     }
-    return former;
+    return null;
+  }
+
+  /** The `nth` with which `findByPath` gives this file back. */
+  nthOfPath(file: number): number {
+    return this.#samePath(this.path(file)).indexOf(file);
   }
 
   /** Null when the file does not exist in that snapshot. */
@@ -198,6 +207,13 @@ export class CityModel {
       fixes[heat.snap[i]] += heat.fixes[i];
     }
     return (this.#activity = { edits, fixes });
+  }
+
+  #samePath(path: string): number[] {
+    const { flags } = this.city.files;
+    const same: number[] = [];
+    for (let file = 0; file < this.city.fileCount; file++) if (this.path(file) === path) same.push(file);
+    return same.sort((a, b) => (flags[b] & 1) - (flags[a] & 1) || a - b);
   }
 
   #edges(adjacency: Adjacency, file: number, snapshot: number, other: Uint32Array): number[] {
