@@ -1,0 +1,186 @@
+# `docker compose up` starts everything; open http://127.0.0.1:8080.
+# Secrets are generated on the first start and live in volumes. Settings: see .env.example.
+
+name: code-city
+
+x-hardened: &hardened
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  secrets:
+    <<: *hardened
+    image: postgres:17-alpine
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/secrets.sh"]
+    network_mode: none
+    volumes:
+      - ./docker/secrets.sh:/secrets.sh:ro
+      - db-secrets:/secrets/db
+      - api-secrets:/secrets/api
+      - worker-secrets:/secrets/worker
+    mem_limit: 32m
+    pids_limit: 16
+
+  db:
+    <<: *hardened
+    image: postgres:17-alpine
+    user: "70:70"
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/codecity/postgres_password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - db-secrets:/run/secrets/codecity:ro
+      - ./docker/db:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+      - /var/run/postgresql:size=1m,uid=70,gid=70,mode=0775,noexec,nosuid,nodev
+    networks: [data]
+    mem_limit: 512m
+    pids_limit: 128
+    cpus: 1
+    shm_size: 128m
+    stop_grace_period: 30s
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      # Over TCP: the temporary server of the first start only listens on its socket.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=codecity", "--dbname=codecity"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+      start_interval: 1s
+
+  migrate:
+    <<: *hardened
+    build: &api-build
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      target: api
+    image: code-city-api
+    command: ["python", "-m", "codecity.server.migrate"]
+    environment:
+      CODECITY_SECRETS_DIR: /run/secrets/codecity
+    volumes:
+      - api-secrets:/run/secrets/codecity:ro
+    networks: [data]
+    mem_limit: 128m
+    pids_limit: 32
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *hardened
+    build: *api-build
+    image: code-city-api
+    restart: unless-stopped
+    environment:
+      CODECITY_SECRETS_DIR: /run/secrets/codecity
+      CODECITY_HOST: 0.0.0.0
+      CODECITY_TRUSTED_PROXY_HOPS: ${CODECITY_TRUSTED_PROXY_HOPS:-1}
+      CODECITY_CORS_ORIGINS: ${CODECITY_CORS_ORIGINS:-}
+      CODECITY_SUBMIT_BURST: ${CODECITY_SUBMIT_BURST:-10}
+      CODECITY_SUBMIT_PER_HOUR: ${CODECITY_SUBMIT_PER_HOUR:-30}
+      CODECITY_MAX_QUEUED_JOBS: ${CODECITY_MAX_QUEUED_JOBS:-50}
+      CODECITY_LOG_LEVEL: ${CODECITY_LOG_LEVEL:-INFO}
+    volumes:
+      - api-secrets:/run/secrets/codecity:ro
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    networks: [data, front]
+    mem_limit: 384m
+    pids_limit: 64
+    cpus: 1
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  worker:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      target: worker
+    image: code-city-worker
+    restart: unless-stopped
+    environment:
+      CODECITY_SECRETS_DIR: /run/secrets/codecity
+      CODECITY_SCRATCH_DIR: /scratch
+      CODECITY_PULSE_FILE: /tmp/pulse
+      CODECITY_MAX_CLONE_MIB: ${CODECITY_MAX_CLONE_MIB:-512}
+      CODECITY_CLONE_TIMEOUT: ${CODECITY_CLONE_TIMEOUT:-300}
+      CODECITY_ANALYSIS_TIMEOUT: ${CODECITY_ANALYSIS_TIMEOUT:-600}
+      CODECITY_ANALYSIS_MEMORY_MIB: ${CODECITY_ANALYSIS_MEMORY_MIB:-2048}
+      CODECITY_PARSE_WORKERS: ${CODECITY_PARSE_WORKERS:-2}
+      CODECITY_LOG_LEVEL: ${CODECITY_LOG_LEVEL:-INFO}
+    volumes:
+      - worker-secrets:/run/secrets/codecity:ro
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+      # Clones live in memory: the size is a hard limit and nothing hostile stays on a disk.
+      # Must hold a clone of the largest allowed size plus its index.
+      - /scratch:size=${CODECITY_SCRATCH_SIZE:-1g},uid=10001,gid=10001,mode=0700,noexec,nosuid,nodev
+    networks: [data, egress]
+    mem_limit: ${CODECITY_WORKER_MEMORY:-3g}
+    memswap_limit: ${CODECITY_WORKER_MEMORY:-3g}
+    pids_limit: 128
+    cpus: ${CODECITY_WORKER_CPUS:-2}
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/pulse) )) -lt 60"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  web:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    image: code-city-web
+    restart: unless-stopped
+    ports: ["127.0.0.1:${CODECITY_WEB_PORT:-8080}:8080"]
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    networks: [front, edge]
+    mem_limit: 128m
+    pids_limit: 32
+    cpus: 1
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+
+networks:
+  data: { internal: true } # the database, and who may talk to it
+  front: { internal: true } # web to api
+  edge: {} # the published port
+  egress: {} # the worker's way to github.com
+
+volumes:
+  db-data:
+  db-secrets:
+  api-secrets:
+  worker-secrets:
