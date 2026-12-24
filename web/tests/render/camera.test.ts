@@ -109,10 +109,27 @@ describe('OrbitController', () => {
 describe('Rig', () => {
   const make = () => {
     const events = { mode: vi.fn(), flyover: vi.fn() };
-    const rig = new Rig(new PerspectiveCamera(), events, vi.fn());
+    const camera = new PerspectiveCamera();
+    const rig = new Rig(camera, events, vi.fn());
     rig.setCity({ width, depth, tallest: 80, skyline }, walkWorld, false, 1.6);
-    return { rig, events };
+    return { rig, events, camera };
   };
+
+  it.each([false, true])('never tells of a walk in the air, not even on the way down (reduced motion: %s)', (reduced) => {
+    const { rig } = make();
+    rig.reducedMotion = reduced;
+    const above = rig.getState();
+    rig.setMode('walk');
+    const street = rig.getState();
+    expect(street.mode).toBe('walk');
+    expect(street.position[1]).toBeLessThan(3);
+    rig.update(1 / 60);
+    expect(rig.getState().position[1]).toBeLessThan(3);
+    rig.setMode('orbit');
+    expect(rig.getState().mode).toBe('orbit');
+    expect(rig.getState().position[1]).toBeGreaterThan(20);
+    expect(above.position[1]).toBeGreaterThan(20);
+  });
 
   it.each(['orbit', 'walk'] as const)('restores a shared %s view exactly', (mode) => {
     const { rig } = make();
@@ -126,8 +143,8 @@ describe('Rig', () => {
   });
 
   it('moves between modes without a jump', () => {
-    const { rig } = make();
-    const at = (): Vector3 => new Vector3(...rig.getState().position);
+    const { rig, camera } = make();
+    const at = (): Vector3 => camera.position.clone();
     rig.update(1 / 60);
     let last = at();
     rig.setMode('walk');

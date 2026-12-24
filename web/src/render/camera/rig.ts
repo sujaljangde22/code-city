@@ -110,9 +110,10 @@ export class Rig {
     this.blend = this.reducedMotion ? null : { time: 0, duration, lift };
   }
 
+  /** What a link should bring back: where the camera belongs now, even if it is still on its way there. */
   getState(): CameraState {
     const round = (v: number): number => Math.round(v * 1000) / 1000;
-    const { position } = this.pose;
+    const { position } = this.shot ? this.pose : this.current === 'walk' ? this.walk.pose : this.orbit.pose;
     const at: [number, number, number] = [round(position.x), round(position.y), round(position.z)];
     if (this.current === 'walk') return { mode: 'walk', position: at, target: [round(this.walk.yaw), round(this.walk.pitch), 0] };
     if (this.shot) {
