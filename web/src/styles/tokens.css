@@ -1,0 +1,45 @@
+:root {
+  /* Surfaces: ink with a little sea in it. */
+  --ink-0: #071417;
+  --ink-1: #0c1f23;
+  --ink-2: #143036;
+  --ink-3: #1d4148;
+  --line: #2a4d53;
+  --line-strong: #6b8f8f;
+
+  /* Enamel of the street-name plates. */
+  --enamel: #0d4a4c;
+  --enamel-line: #d7e6de;
+
+  --text: #ebf2ec;
+  --text-2: #afc3be;
+  --text-3: #8ba5a0;
+
+  /* Sodium lamp: interactive or current, nothing else. */
+  --lamp: #ffb445;
+  --lamp-strong: #ffc979;
+  --on-lamp: #211300;
+
+  /* Fixes and fire, nothing else. */
+  --fire: #ff6a3d;
+  --bars: #7fa9a6;
+
+  /* As src/render/shaders/road.frag.glsl and tunnel.frag.glsl look on screen. */
+  --road-out: #ffc56b;
+  --road-in: #74dbe6;
+  --tunnel: #f983ad;
+
+  --sans: 'Barlow', system-ui, sans-serif;
+  --sign: 'Barlow Condensed', 'Barlow', 'Arial Narrow', sans-serif;
+
+  --gap: 16px;
+  --timeline-height: 96px;
+  --shadow: 0 2px 0 rgb(0 0 0 / 35%), 0 10px 28px rgb(0 0 0 / 35%);
+}
+
+@media (max-width: 700px) {
+  :root {
+    --gap: 10px;
+    --timeline-height: 122px;
+  }
+}

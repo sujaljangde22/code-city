@@ -46,6 +46,10 @@ cross-language tests.
 interpolates between two of them. Moving through time changes one uniform. Cost: anything the CPU needs
 (picking, collision) has to use its own path.
 
+**One instanced draw, without `InstancedMesh`.** All buildings are a single `InstancedBufferGeometry` drawn in one call.
+Three.js's `InstancedMesh` adds a 4 x 4 matrix per instance that the CPU would fill in; a building needs only its plot, which
+never changes, and its row in the state texture.
+
 **Postgres is the queue, the event log and the artifact store.** One transaction can finish a job
 and publish its city, and there is one thing to run and back up. `SKIP LOCKED` is ample for jobs that take
 seconds to minutes. Cost: artifacts in `bytea` would not suit gigabytes; at a few hundred KB each they do.
