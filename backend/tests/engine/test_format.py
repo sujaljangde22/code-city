@@ -33,6 +33,24 @@ def test_round_trip() -> None:
     assert c["AUTH"]["distinct"].tolist() == [1, 0]
 
 
+def test_text_from_a_repository_cannot_disturb_the_page_that_shows_it() -> None:
+    """A right-to-left override makes `exe.gpj` out of `jpg.exe`; control characters end up in logs."""
+    table = StringTable()
+    hostile = ["\u202egpj.exe", "a\nb", "\x1b[31mred", "\u2066x\u2069", "caf\udce9.py", "n" * 1_000_000]
+    for text in hostile:
+        table.add(text)
+    writer = Writer()
+    writer.strings(table)
+    strings = read(writer.finish()).strings
+    assert strings[:5] == ["\ufffdgpj.exe", "a\ufffdb", "\ufffd[31mred", "\ufffdx\ufffd", "caf\ufffd.py"]
+    assert strings[5] == "n" * 4096  # the longest path a file system can hold
+    joined = "\u0646\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"  # Persian needs its joiners
+    assert table.add(joined) == len(strings)
+    writer = Writer()
+    writer.strings(table)
+    assert read(writer.finish()).strings[-1] == joined
+
+
 def test_sections_are_aligned() -> None:
     data = sample()
     count = struct.unpack_from("<I", data, 12)[0]

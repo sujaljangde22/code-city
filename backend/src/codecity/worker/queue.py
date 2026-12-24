@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any
+from typing import Any, LiteralString
 from uuid import UUID
 
 import psycopg
@@ -21,12 +21,14 @@ from psycopg_pool import ConnectionPool
 
 from codecity.engine.model import AnalysisError
 from codecity.server.cities import SUMMARY_COLUMNS, summary
-from codecity.server.db import JOBS_CHANNEL
+from codecity.server.db import JOBS_CHANNEL, TURN
 from codecity.server.repo import RepoRef
 from codecity.worker.errors import LeaseLost
 
 _MAX_BACKOFF = 300.0
 _REAP_BATCH = 20
+_IN_USE = timedelta(minutes=10)  # a browser may be about to fetch what is younger, so it stays
+_FORGET_CLIENTS = timedelta(days=1)  # long after `busy_until`, which this role cannot read
 _JANITOR_LOCK = 0x636974790003
 
 Cursor = psycopg.Cursor[tuple[Any, ...]]
@@ -67,6 +69,8 @@ class Retention:
     chunks: timedelta
     jobs: timedelta
     superseded_cities: timedelta
+    chunk_bytes: int
+    city_bytes: int
 
 
 class JobQueue:
@@ -84,14 +88,14 @@ class JobQueue:
                 """
                 WITH next AS (
                     SELECT id FROM jobs WHERE state = 'queued' AND run_at <= now()
-                    ORDER BY run_at LIMIT 1 FOR UPDATE SKIP LOCKED
+                    ORDER BY run_at + earlier * %s LIMIT 1 FOR UPDATE SKIP LOCKED
                 )
-                UPDATE jobs SET state = 'running', stage = 'clone', progress = 0, attempt = attempt + 1,
+                UPDATE jobs SET state = 'running', stage = 'clone', attempt = attempt + 1,
                                 lease_until = now() + %s, worker = %s
                   FROM next WHERE jobs.id = next.id
                 RETURNING jobs.id, owner, name, attempt
                 """,
-                [self._lease, self._worker],
+                [TURN, self._lease, self._worker],
             ).fetchone()
             if row is None:
                 return None
@@ -112,11 +116,14 @@ class JobQueue:
             raise LeaseLost
 
     def progress(self, claim: Claim, stage: str, progress: float, message: str) -> None:
+        """A second attempt starts from the beginning, but what people see does not go back."""
         with self._owned(claim) as cursor:
-            cursor.execute(
-                "UPDATE jobs SET stage = %s, progress = %s WHERE id = %s", [stage, progress, claim.job_id]
-            )
-            data = {"stage": stage, "progress": progress, "message": message}
+            row = cursor.execute(
+                "UPDATE jobs SET stage = %s, progress = greatest(progress, %s) WHERE id = %s"
+                " RETURNING progress",
+                [stage, progress, claim.job_id],
+            ).fetchone()
+            data = {"stage": stage, "progress": _value(row), "message": message}
             _append(cursor, claim.job_id, "progress", data)
 
     def add_chunk(self, claim: Claim, kind: str, district: int | None, gzipped: bytes) -> None:
@@ -189,30 +196,54 @@ class JobQueue:
             return [job_id for job_id, _ in rows]
 
     def clean(self, keep: Retention) -> dict[str, int]:
-        """Delete what nobody needs any more. One worker at a time is enough."""
-        statements = {
-            "chunks": (
-                "DELETE FROM chunks c USING jobs j WHERE j.id = c.job_id AND j.finished_at < now() - %s",
-                keep.chunks,
-            ),
-            "chunk_events": (
-                "DELETE FROM job_events e USING jobs j WHERE j.id = e.job_id AND e.type = 'chunk'"
-                " AND j.finished_at < now() - %s",
-                keep.chunks,
-            ),
-            "jobs": ("DELETE FROM jobs WHERE finished_at < now() - %s", keep.jobs),
-            "cities": (
-                "DELETE FROM cities c WHERE head_seen_at < now() - %s AND EXISTS"
-                " (SELECT 1 FROM cities n WHERE n.repo_key = c.repo_key AND n.head_seen_at > c.head_seen_at)",
-                keep.superseded_cities,
-            ),
-            "rate_limits": ("DELETE FROM rate_limits WHERE tat < now() - %s", timedelta()),
+        """Delete what nobody needs any more, and the least recently seen of what takes too much
+        space. One worker at a time is enough."""
+        parameters = {
+            "in_use": _IN_USE,
+            "clients": _FORGET_CLIENTS,
+            "chunks": keep.chunks,
+            "jobs": keep.jobs,
+            "superseded": keep.superseded_cities,
+            "chunk_bytes": keep.chunk_bytes,
+            "city_bytes": keep.city_bytes,
+        }
+        # Sizes are read from the TOAST pointers, not from the data.
+        void = """
+            SELECT id FROM (
+                SELECT id, finished_at, sum(bytes) OVER (ORDER BY finished_at DESC, id) AS total
+                  FROM jobs JOIN (SELECT job_id, sum(octet_length(data)) AS bytes FROM chunks GROUP BY 1) c
+                    ON job_id = id
+                 WHERE finished_at IS NOT NULL
+            ) j
+             WHERE finished_at < now() - %(chunks)s
+                OR (total > %(chunk_bytes)s AND finished_at < now() - %(in_use)s)
+            """
+        statements: dict[str, LiteralString] = {
+            "chunks": "DELETE FROM chunks WHERE job_id = ANY(%(void)s)",
+            # The terminal event stays: it answers whoever comes back later.
+            "events": """
+                DELETE FROM job_events WHERE job_id = ANY(%(void)s) AND type NOT IN ('done', 'failed')""",
+            "jobs": "DELETE FROM jobs WHERE finished_at < now() - %(jobs)s",
+            "cities": """
+                DELETE FROM cities c
+                 WHERE (head_seen_at < now() - %(superseded)s AND EXISTS (
+                           SELECT 1 FROM cities n
+                            WHERE n.repo_key = c.repo_key AND n.head_seen_at > c.head_seen_at))
+                    OR (head_seen_at < now() - %(in_use)s AND id IN (
+                           SELECT id FROM (
+                               SELECT id, sum(octet_length(artifact))
+                                              OVER (ORDER BY head_seen_at DESC, id DESC) AS total
+                                 FROM cities) s
+                            WHERE total > %(city_bytes)s))
+                """,
+            "rate_limits": "DELETE FROM rate_limits WHERE tat < now() - %(clients)s",
         }
         with self._pool.connection() as connection, connection.cursor() as cursor:
             locked = cursor.execute("SELECT pg_try_advisory_xact_lock(%s)", [_JANITOR_LOCK]).fetchone()
             if not _value(locked):
                 return {}
-            return {what: cursor.execute(sql, [age]).rowcount for what, (sql, age) in statements.items()}
+            parameters["void"] = [job_id for (job_id,) in cursor.execute(void, parameters).fetchall()]
+            return {what: cursor.execute(sql, parameters).rowcount for what, sql in statements.items()}
 
     @contextmanager
     def _owned(self, claim: Claim) -> Iterator[Cursor]:
@@ -254,12 +285,12 @@ class JobQueue:
         return False
 
     def _requeue(self, cursor: Cursor, job_id: UUID, delay: float, message: str) -> None:
-        cursor.execute(
-            "UPDATE jobs SET state = 'queued', stage = 'queued', progress = 0, lease_until = NULL,"
-            " run_at = now() + %s WHERE id = %s",
+        row = cursor.execute(
+            "UPDATE jobs SET state = 'queued', stage = 'queued', lease_until = NULL,"
+            " run_at = now() + %s WHERE id = %s RETURNING progress",
             [timedelta(seconds=delay), job_id],
-        )
-        _append(cursor, job_id, "progress", {"stage": "queued", "progress": 0, "message": message})
+        ).fetchone()
+        _append(cursor, job_id, "progress", {"stage": "queued", "progress": _value(row), "message": message})
         cursor.execute("SELECT pg_notify(%s, '')", [JOBS_CHANNEL])
 
 

@@ -4,6 +4,7 @@ import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import timedelta
 
 import psycopg
@@ -70,6 +71,18 @@ def test_jobs_are_taken_in_order_and_only_when_due(sql, make_queue) -> None:
     assert claim is not None
     assert claim.job_id == first
     assert queue.claim() is None
+
+
+def test_a_client_with_many_jobs_does_not_hold_up_the_others(sql, make_queue) -> None:
+    waiting = [("a1", 0, 9), ("a2", 1, 9), ("a3", 2, 9), ("b1", 0, 1), ("c1", 0, 0)]
+    for name, earlier, minutes in waiting:
+        enqueue(sql, name)
+        sql.execute(
+            "UPDATE jobs SET earlier = %s, run_at = now() - %s WHERE name = %s",
+            [earlier, timedelta(minutes=minutes), name],
+        )
+    queue = make_queue()
+    assert [queue.claim().repo.name for _ in waiting] == ["a1", "b1", "c1", "a2", "a3"]
 
 
 def test_a_reaped_job_is_retried_and_the_old_claim_can_change_nothing(sql, make_queue) -> None:
@@ -177,6 +190,21 @@ def test_handing_back_costs_no_retry(sql, make_queue) -> None:
     assert job(sql, "state", "failures") == ("queued", 0)
 
 
+def test_progress_never_goes_back_across_attempts(sql, make_queue) -> None:
+    enqueue(sql)
+    queue = make_queue(backoff=0)
+    claim = queue.claim()
+    queue.progress(claim, "parse", 0.75, "")
+    assert queue.fail(claim, network_error())
+    assert job(sql, "stage", "progress") == ("queued", 0.75)
+    claim = queue.claim()
+    assert job(sql, "stage", "progress") == ("clone", 0.75)
+    queue.progress(claim, "clone", 0.125, "")
+    queue.progress(claim, "parse", 0.875, "")
+    rows = sql.execute("SELECT data -> 'progress' FROM job_events WHERE type = 'progress' ORDER BY id")
+    assert [row[0] for row in rows] == [0.75, 0.75, 0.75, 0.875]
+
+
 def test_the_city_and_the_end_of_the_job_appear_together(sql, make_queue) -> None:
     enqueue(sql)
     queue = make_queue()
@@ -216,9 +244,44 @@ def test_heartbeats_hold_off_the_reaper(sql, make_queue) -> None:
     assert queue.reap() == [claim.job_id]
 
 
+KEEP = Retention(
+    chunks=timedelta(hours=1), jobs=timedelta(days=7), superseded_cities=timedelta(days=30),
+    chunk_bytes=1 << 30, city_bytes=1 << 30,
+)  # fmt: skip
+
+
+def test_storage_has_a_limit(sql, make_queue) -> None:
+    """The least recently seen goes first, but nothing that a browser may be about to fetch."""
+    queue = make_queue()
+    for minutes, name in enumerate("abcd"):
+        enqueue(sql, name)
+        claim = queue.claim()
+        queue.progress(claim, "parse", 0.5, "")
+        queue.add_chunk(claim, "skeleton", None, b"x" * 100)
+        queue.finish(claim, replace(CITY, gzipped=b"x" * 100))
+        age = timedelta(minutes=5 + 10 * minutes)
+        sql.execute("UPDATE jobs SET finished_at = now() - %s WHERE id = %s", [age, claim.job_id])
+        sql.execute("UPDATE cities SET head_seen_at = now() - %s WHERE name = %s", [age, name])
+    enqueue(sql, "running")
+    queue.add_chunk(queue.claim(), "skeleton", None, b"x" * 1000)
+
+    def left(table: str) -> str:
+        return "".join(name for (name,) in sql.execute(f"SELECT name FROM {table} ORDER BY name"))
+
+    with_chunks = "jobs WHERE id IN (SELECT job_id FROM chunks)"
+    assert queue.clean(replace(KEEP, chunk_bytes=300, city_bytes=250)) == {
+        "chunks": 1, "events": 2, "jobs": 0, "cities": 2, "rate_limits": 0,
+    }  # fmt: skip
+    assert (left("cities"), left(with_chunks)) == ("ab", "abcrunning")
+    queue.clean(replace(KEEP, chunk_bytes=0, city_bytes=0))
+    assert (left("cities"), left(with_chunks)) == ("a", "arunning")
+    kinds = sql.execute("SELECT type FROM job_events e JOIN jobs j ON j.id = job_id WHERE name = 'd'")
+    assert kinds.fetchall() == [("done",)]  # how it ended can still be read
+    assert sql.execute("SELECT count(*) FROM jobs").fetchone() == (5,)
+
+
 def test_retention(sql, make_queue) -> None:
     queue = make_queue()
-    keep = Retention(timedelta(hours=1), timedelta(days=7), timedelta(days=30))
     for name, sha, age in (("fresh", "a", "1 minute"), ("hours", "b", "2 hours"), ("old", "c", "8 days")):
         enqueue(sql, name)
         claim = queue.claim()
@@ -228,12 +291,14 @@ def test_retention(sql, make_queue) -> None:
     enqueue(sql, "old")
     queue.finish(queue.claim(), NewCity("d" * 40, "0.1.0", b"gz", 9, 3, 2, 100, 200))
     sql.execute("UPDATE cities SET head_seen_at = now() - interval '40 days' WHERE sha < %s", ["d"])
-    sql.execute("INSERT INTO rate_limits VALUES ('a', now() - interval '1 s'), ('b', now() + interval '1 h')")
+    sql.execute(
+        "INSERT INTO rate_limits VALUES ('a', now() - interval '2 days'), ('b', now() - interval '1 h')"
+    )
 
-    removed = queue.clean(keep)
+    removed = queue.clean(KEEP)
 
     # Superseded city "c" goes; "a" and "b" are as old but the only ones of their repositories.
-    assert removed == {"chunks": 2, "chunk_events": 2, "jobs": 1, "cities": 1, "rate_limits": 1}
+    assert removed == {"chunks": 2, "events": 2, "jobs": 1, "cities": 1, "rate_limits": 1}
     assert [r[0] for r in sql.execute("SELECT name FROM jobs ORDER BY name").fetchall()] == [
         "fresh",
         "hours",

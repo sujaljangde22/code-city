@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -11,10 +12,12 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from codecity.server.cities import SUMMARY_COLUMNS, CitySummary, summary
-from codecity.server.db import JOBS_CHANNEL
+from codecity.server.db import JOBS_CHANNEL, TURN
 from codecity.server.repo import RepoRef
 
 _SUBMIT_LOCK = 0x636974790002
+_PIECE = 256 * 1024
+_MOST_EARLIER = 9  # so a busy client waits at most 90 minutes longer than a new one
 TERMINAL_EVENTS = frozenset({"done", "failed"})
 QUEUED_EVENT = {"stage": "queued", "progress": 0, "message": "Waiting for a worker"}
 
@@ -49,9 +52,17 @@ class StreamState:
 
 
 @dataclass(frozen=True, slots=True)
+class Blob:
+    """A gzipped file in the database, read piece by piece: it can have tens of megabytes."""
+
+    size: int
+    pieces: AsyncIterator[bytes]
+
+
+@dataclass(frozen=True, slots=True)
 class Artifact:
     engine: str
-    gzipped: bytes
+    blob: Blob
 
 
 class Store:
@@ -69,29 +80,39 @@ class Store:
             job_id = await _active_job(connection, repo)
             if job_id is None:
                 # Charged before the lock, so refused clients do not queue up behind it. Joining is free.
-                await self._charge(connection, client)
+                earlier = await self._charge(connection, client)
                 await connection.execute("SELECT pg_advisory_xact_lock(%s)", [_SUBMIT_LOCK])
-                job_id = await _active_job(connection, repo) or await self._enqueue(connection, repo)
+                job_id = await _active_job(connection, repo) or await self._enqueue(connection, repo, earlier)
         job = await self.job(job_id)
         if job is None:
             raise LookupError("job vanished right after it was submitted")
         return job
 
-    async def _charge(self, connection: AsyncConnection, client: bytes) -> None:
-        parameters = {"client": client, "step": 3600 / self._limits.per_hour, "burst": self._limits.burst}
+    async def _charge(self, connection: AsyncConnection, client: bytes) -> int:
+        """Count one submission. Returns how many earlier jobs still count as the client's share of the
+        worker. A later job never gets an earlier turn, because `busy_until` only moves forward."""
+        parameters = {
+            "client": client,
+            "step": 3600 / self._limits.per_hour,
+            "burst": self._limits.burst,
+            "turn": TURN,
+            "most": TURN * _MOST_EARLIER,
+        }
         cursor = await connection.execute(
             """
-            INSERT INTO rate_limits AS r (client, tat)
-            VALUES (%(client)s, now() + make_interval(secs => %(step)s))
+            INSERT INTO rate_limits AS r (client, tat, busy_until)
+            VALUES (%(client)s, now() + make_interval(secs => %(step)s), now() + %(turn)s)
             ON CONFLICT (client) DO UPDATE
-               SET tat = greatest(r.tat, now()) + make_interval(secs => %(step)s)
+               SET tat = greatest(r.tat, now()) + make_interval(secs => %(step)s),
+                   busy_until = least(greatest(r.busy_until, now()), now() + %(most)s) + %(turn)s
              WHERE greatest(r.tat, now()) <= now() + make_interval(secs => %(step)s * (%(burst)s - 1))
-            RETURNING 1
+            RETURNING ceil(extract(epoch FROM busy_until - now()) / extract(epoch FROM %(turn)s))::int - 1
             """,
             parameters,
         )
-        if await cursor.fetchone():
-            return
+        if charged := await cursor.fetchone():
+            earlier: int = charged[0]
+            return earlier
         cursor = await connection.execute(
             "SELECT ceil(extract(epoch FROM tat - now()) - %(step)s * (%(burst)s - 1))::int"
             " FROM rate_limits WHERE client = %(client)s",
@@ -100,13 +121,14 @@ class Store:
         row = await cursor.fetchone()
         raise Limited("Too many repositories submitted. Try again later.", max(1, row[0] if row else 1))
 
-    async def _enqueue(self, connection: AsyncConnection, repo: RepoRef) -> UUID:
+    async def _enqueue(self, connection: AsyncConnection, repo: RepoRef, earlier: int) -> UUID:
         cursor = await connection.execute("SELECT count(*) FROM jobs WHERE state = 'queued'")
         row = await cursor.fetchone()
         if row and row[0] >= self._limits.max_queued:
             raise Limited("The queue is full at the moment. Try again in a minute.", 60)
         cursor = await connection.execute(
-            "INSERT INTO jobs (owner, name) VALUES (%s, %s) RETURNING id", [repo.owner, repo.name]
+            "INSERT INTO jobs (owner, name, earlier) VALUES (%s, %s, %s) RETURNING id",
+            [repo.owner, repo.name, earlier],
         )
         created = await cursor.fetchone()
         if created is None:
@@ -152,9 +174,13 @@ class Store:
             )
             return [StoredEvent(*row) for row in await cursor.fetchall()]
 
-    async def chunk(self, job_id: UUID, seq: int) -> bytes | None:
-        row = await self._one("SELECT data FROM chunks WHERE job_id = %s AND seq = %s", [job_id, seq])
-        return row[0] if row else None
+    async def chunk(self, job_id: UUID, seq: int) -> Blob | None:
+        key = [job_id, seq]
+        row = await self._one("SELECT octet_length(data) FROM chunks WHERE job_id = %s AND seq = %s", key)
+        if row is None:
+            return None
+        piece = "SELECT substring(data FROM %s FOR %s) FROM chunks WHERE job_id = %s AND seq = %s"
+        return Blob(row[0], self._pieces(piece, key, row[0]))
 
     async def cities(self, limit: int) -> list[CitySummary]:
         async with self._pool.connection() as connection:
@@ -177,15 +203,29 @@ class Store:
 
     async def artifact(self, repo: RepoRef, sha: str, engine: str | None) -> Artifact | None:
         row = await self._one(
-            "SELECT engine, artifact FROM cities WHERE repo_key = %s AND sha = %s"
+            "SELECT engine, octet_length(artifact), id FROM cities WHERE repo_key = %s AND sha = %s"
             " AND engine = coalesce(%s, engine) ORDER BY id DESC LIMIT 1",
             [repo.key, sha, engine],
         )
-        return Artifact(*row) if row else None
+        if row is None:
+            return None
+        found, size, city_id = row
+        piece = "SELECT substring(artifact FROM %s FOR %s) FROM cities WHERE id = %s"
+        return Artifact(found, Blob(size, self._pieces(piece, [city_id], size)))
 
-    async def _one(self, query: str, parameters: list[Any]) -> tuple[Any, ...] | None:
+    async def _pieces(self, query: str, key: list[Any], size: int) -> AsyncIterator[bytes]:
+        """No connection is held between two pieces, however slowly the client reads them."""
+        for start in range(1, size + 1, _PIECE):
+            row = await self._one(query, [start, _PIECE, *key], binary=True)
+            if row is None:
+                raise LookupError("deleted during the download")
+            yield row[0]
+
+    async def _one(
+        self, query: str, parameters: list[Any], *, binary: bool = False
+    ) -> tuple[Any, ...] | None:
         async with self._pool.connection() as connection:
-            cursor = await connection.execute(query.encode(), parameters)
+            cursor = await connection.execute(query.encode(), parameters, binary=binary)
             return await cursor.fetchone()
 
 

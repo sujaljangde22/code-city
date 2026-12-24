@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -54,6 +55,39 @@ def test_children_left_behind_are_killed(tmp_path: Path) -> None:
     output = bytearray()
     assert run(TREE.format(then=""), tmp_path, stdout=output.extend) == 0
     assert_dead([int(pid) for pid in output.split()])
+
+
+# The program starts a process in a new session, which starts another one in yet another.
+ESCAPE = """
+import sys
+from pathlib import Path
+from codecity.worker.hardening import adopt_orphans, hide_from_children
+from codecity.worker.process import supervise
+
+RUN = "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {!r}], start_new_session=True);"
+last = "import os, time; print(os.getpid(), flush=True); time.sleep(600)"
+program = RUN.format(RUN.format(last) + " time.sleep(600)") + " time.sleep(1)"
+
+hide_from_children()
+adopt_orphans()
+output = bytearray()
+command = [sys.executable, "-c", program]
+supervise(command, env={}, cwd=Path("."), timeout=20, check=lambda: None, stdout=output.extend)
+print(output.decode(), flush=True)
+sys.stdin.read()
+"""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs PR_SET_CHILD_SUBREAPER")
+def test_a_process_cannot_escape_by_starting_its_own_session(tmp_path: Path) -> None:
+    """It would run on beside the next job, and nothing would ever stop it."""
+    with subprocess.Popen(
+        [sys.executable, "-c", ESCAPE], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    ) as worker:
+        assert worker.stdout
+        pid = int(worker.stdout.readline())
+        assert not alive(pid)
+        worker.communicate("")
 
 
 def test_check_stops_the_program(tmp_path: Path) -> None:

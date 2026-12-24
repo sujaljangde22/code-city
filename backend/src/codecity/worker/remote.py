@@ -28,7 +28,8 @@ _SIZE_CHECK_SECONDS = 0.25
 _HTTPS_PORTS = (443, 53)  # 53: DNS over TCP, for long answers
 
 _CONFIG = (
-    # A redirect could lead anywhere. A renamed repository has to be submitted by its new name.
+    # A redirect could lead anywhere, and none is needed: GitHub answers git under the old name of a
+    # renamed repository directly.
     "http.followRedirects=false",
     "http.lowSpeedLimit=1000",
     "http.lowSpeedTime=20",
@@ -106,7 +107,12 @@ class GitRemote:
             if len(output) > _OUTPUT_LIMIT:
                 raise AnalysisError("internal", "GitHub sent an unexpected answer.")
 
-        code, errors = self._run(remote, arguments, self._limits.lookup_timeout, self._check, stdout=collect)
+        try:
+            code, errors = self._run(
+                remote, arguments, self._limits.lookup_timeout, self._check, stdout=collect
+            )
+        except ProcessTimeout:
+            raise network_error() from None  # the size of the repository plays no part here
         if code != 0:
             raise _explain(errors)
         return output.decode("ascii", "replace")
@@ -131,7 +137,10 @@ class GitRemote:
 
         arguments = ["clone", "--bare", "--no-tags", "--single-branch", "--no-local", "--template=",
                      "--progress", "--", remote.url, str(target)]  # fmt: skip
-        code, errors = self._run(remote, arguments, self._limits.clone_timeout, watch, stderr=report)
+        try:
+            code, errors = self._run(remote, arguments, self._limits.clone_timeout, watch, stderr=report)
+        except ProcessTimeout:
+            raise AnalysisError("timeout", "Downloading the repository took too long.") from None
         if code != 0:
             raise self._too_large() if _TOO_LARGE.search(errors) else _explain(errors)
         self._refuse_if_too_large(target)
@@ -173,18 +182,15 @@ class GitRemote:
         )
         config = [part for entry in _CONFIG for part in ("-c", entry)]
         launcher = [sys.executable, "-I", "-m", "codecity.worker.sandbox", policy.dump()]
-        try:
-            code = supervise(
-                [*launcher, self._git, *config, *arguments],
-                env=self._environment(remote),
-                cwd=self._workdir,
-                timeout=timeout,
-                check=check,
-                stdout=stdout,
-                stderr=keep,
-            )
-        except ProcessTimeout:
-            raise AnalysisError("timeout", "Downloading the repository took too long.") from None
+        code = supervise(
+            [*launcher, self._git, *config, *arguments],
+            env=self._environment(remote),
+            cwd=self._workdir,
+            timeout=timeout,
+            check=check,
+            stdout=stdout,
+            stderr=keep,
+        )
         return code, kept.decode("utf-8", "replace")
 
     def _environment(self, remote: Remote) -> dict[str, str]:

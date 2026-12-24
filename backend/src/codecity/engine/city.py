@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import accumulate, pairwise
 from typing import Any
 
 from codecity.engine.blobs import ParseCache
@@ -36,10 +37,11 @@ class City:
     snapshots: list[int]
     districts: list[District]
     files: list[CityFile]  # in the order of the districts and their paths
+    district_ranges: list[range] = field(init=False)  # the rows of each district
 
-    def district_range(self, district: int) -> range:
-        first = sum(len(d.paths) for d in self.districts[:district])
-        return range(first, first + len(self.districts[district].paths))
+    def __post_init__(self) -> None:
+        ends = list(accumulate(len(district.paths) for district in self.districts))
+        self.district_ranges = [range(*rows) for rows in pairwise([0, *ends])]
 
 
 def encode_skeleton(city: City, meta: Mapping[str, Any]) -> bytes:
@@ -50,7 +52,7 @@ def encode_skeleton(city: City, meta: Mapping[str, Any]) -> bytes:
 
 
 def encode_district(city: City, district: int, cache: ParseCache) -> bytes:
-    rows = city.district_range(district)
+    rows = city.district_ranges[district]
     writer = Writer(partial=True)
     writer.meta({"district": district, "firstFile": rows.start})
     _write_time(writer, [city.files[row] for row in rows], cache)
@@ -98,7 +100,6 @@ def _write_layout(writer: Writer, city: City, strings: StringTable, flags: Seque
         homes.append(folder_row[tuple(folder)])
     districts = [row for row, district in enumerate(city.districts) for _ in district.paths]
     shown = [city.history.mainline[index] for index in city.snapshots]
-    ranges = [city.district_range(row) for row in range(len(city.districts))]
 
     writer.strings(strings)
     writer.plain(
@@ -115,11 +116,11 @@ def _write_layout(writer: Writer, city: City, strings: StringTable, flags: Seque
     )
     writer.plain(
         "DIST",
-        len(ranges),
+        len(city.districts),
         {
             "dir": [folder_row[district.folder] for district in city.districts],
-            "firstFile": [rows.start for rows in ranges],
-            "fileCount": [len(rows) for rows in ranges],
+            "firstFile": [rows.start for rows in city.district_ranges],
+            "fileCount": [len(rows) for rows in city.district_ranges],
         },
     )
     writer.plain(
@@ -159,7 +160,7 @@ def _write_time(writer: Writer, files: Iterable[CityFile], cache: ParseCache) ->
         previous: tuple[int, int, int] | None = None
         for at, path, blob in file.timeline.versions():
             facts = cache[blob, kind_of(path)] if blob is not None else None
-            values = (facts.loc, facts.complexity, facts.functions) if facts else (NONE, 0, 0)
+            values = (min(facts.loc, NONE - 1), facts.complexity, facts.functions) if facts else (NONE, 0, 0)
             if values != previous:
                 snaps.append(at)
                 locs.append(values[0])
@@ -190,7 +191,7 @@ def _write_heat(writer: Writer, city: City, row_of: Mapping[int, int]) -> None:
         offsets,
         {
             "snap": [at for (_, at), _ in ordered],
-            "churn": [cell[0] for _, cell in ordered],
+            "churn": [min(cell[0], NONE) for _, cell in ordered],
             "commits": [cell[1] for _, cell in ordered],
             "fixes": [cell[2] for _, cell in ordered],
         },

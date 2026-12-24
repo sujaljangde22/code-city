@@ -33,3 +33,5 @@ class WorkerSettings(DatabaseSettings):
     keep_chunks_hours: float = Field(default=1, gt=0)
     keep_jobs_days: float = Field(default=7, gt=0)
     keep_old_cities_days: float = Field(default=30, gt=0)
+    max_chunks_mib: int = Field(default=1024, ge=0)  # of finished jobs
+    max_cities_mib: int = Field(default=4096, ge=0)

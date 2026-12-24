@@ -7,6 +7,7 @@ import asyncio
 import logging
 from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from uuid import UUID
 
 import anyio
@@ -78,7 +79,7 @@ class EventHub:
         while True:
             try:
                 await self._listen()
-            except psycopg.OperationalError as exc:
+            except Exception as exc:  # whatever it is, live updates have to come back
                 logs.event(_log, "listener_lost", level=logging.WARNING, exc=exc)
             await asyncio.sleep(_RECONNECT_DELAY)
 
@@ -90,7 +91,8 @@ class EventHub:
             for subscribers in self._by_job.values():
                 _wake(subscribers)
             async for notification in connection.notifies():
-                _wake(self._by_job.get(UUID(notification.payload), set()))
+                with suppress(ValueError):  # not from append_event: any role may notify any channel
+                    _wake(self._by_job.get(UUID(notification.payload), set()))
 
 
 def _wake(subscribers: set[Subscription]) -> None:

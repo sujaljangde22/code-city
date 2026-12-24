@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from psycopg.conninfo import make_conninfo
 
 JOBS_CHANNEL = "codecity_jobs"
 EVENTS_CHANNEL = "codecity_events"
+
+# One turn at the worker. A job waits one for each recent job of the same client, but only while
+# others are waiting too.
+TURN = timedelta(minutes=10)
 
 _LIMITS = "-c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=30s"
 

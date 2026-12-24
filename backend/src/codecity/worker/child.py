@@ -5,15 +5,20 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import BinaryIO, Protocol
 
+from codecity.engine.git import GitError
 from codecity.engine.model import AnalysisError, AnalyzeOptions, ChunkEvent, Event, OnEvent, Predictor
 from codecity.server.logs import describe
 from codecity.worker import protocol, sandbox
+
+# "Out of memory, malloc failed", "inflate: out of memory", "mmap failed: Cannot allocate memory"
+_NO_MEMORY = re.compile("out of memory|cannot allocate memory", re.IGNORECASE)
 
 
 class Analyze(Protocol):
@@ -93,11 +98,11 @@ def run(task: Task, stream: BinaryIO, analyze: Analyze | None = None) -> None:
         )
     except BrokenPipeError:
         raise  # the worker is gone, so there is nobody to tell
-    except MemoryError:
-        fail("repo_too_large", "Analysing this repository needs more memory than allowed.")
     except Exception as exc:
         # Unexpected errors can quote file contents, so only their type and place are passed on.
-        if isinstance(exc, AnalysisError) and exc.code != "internal":
+        if isinstance(exc, MemoryError) or (isinstance(exc, GitError) and _NO_MEMORY.search(exc.message)):
+            fail("repo_too_large", "Analysing this repository needs more memory than allowed.")
+        elif isinstance(exc, AnalysisError) and exc.code != "internal":
             fail(exc.code, exc.message)
         else:
             fail("internal", "The analysis failed on this repository.", describe(exc))

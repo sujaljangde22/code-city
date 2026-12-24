@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 import struct
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -45,8 +46,19 @@ CSR: dict[str, list[tuple[str, np.dtype[Any]]]] = {
 CSR_TRAILING: dict[str, list[tuple[str, np.dtype[Any]]]] = {"AUTH": [("distinct", _U16)]}
 
 
+# Control characters, line separators, marks that change the reading direction (names that read
+# differently than they are), and the surrogates that stand for bytes that are not UTF-8.
+_NOT_SHOWN = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
+_MAX_TEXT = 4096  # PATH_MAX: whoever could check out the repository has nothing longer
+
+
 class FormatError(ValueError):
     pass
+
+
+def displayable(text: str) -> str:
+    """Text from a repository, made safe to show to a person."""
+    return _NOT_SHOWN.sub("\ufffd", text[:_MAX_TEXT])
 
 
 def _pad4(data: bytes) -> bytes:
@@ -71,10 +83,10 @@ class StringTable:
         self._index: dict[str, int] = {}
 
     def add(self, text: str) -> int:
-        return self._index.setdefault(text, len(self._index))
+        return self._index.setdefault(displayable(text), len(self._index))
 
     def encode(self) -> bytes:
-        blobs = [s.encode("utf-8", "replace") for s in self._index]
+        blobs = [s.encode() for s in self._index]
         offsets = np.zeros(len(blobs) + 1, _U32)
         np.cumsum([len(b) for b in blobs], out=offsets[1:]) if blobs else None
         return offsets.tobytes() + _pad4(b"".join(blobs))
@@ -90,7 +102,7 @@ class Writer:
 
     def meta(self, value: Mapping[str, Any]) -> None:
         text = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-        self._sections.append(("META", text.encode("utf-8", "replace"), 1))
+        self._sections.append(("META", text.encode(), 1))
 
     def strings(self, table: StringTable) -> None:
         self._sections.append(("STRS", table.encode(), len(table)))

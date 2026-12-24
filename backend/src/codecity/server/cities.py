@@ -15,6 +15,7 @@ class CitySummary(TypedDict):
     owner: str
     name: str
     sha: str
+    engine: str  # version that made the city
     url: str
     bytes: int
     files: int
@@ -32,6 +33,7 @@ def summary(row: tuple[Any, ...]) -> CitySummary:
         owner=owner,
         name=name,
         sha=sha,
+        engine=engine,
         url=f"/api/cities/{owner}/{name}/{sha}.bin?engine={quote(engine, safe='')}",
         bytes=raw_bytes,
         files=files,

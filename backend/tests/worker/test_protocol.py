@@ -68,6 +68,7 @@ S, R = frame(b"S", SKELETON), frame(b"R", CITY)
         struct.pack("<cI", b"P", 5000),
         progress(stage="clone"),
         progress(stage=["parse"]),
+        progress() + progress(stage="history"),  # every change of stage is written to the database
         progress(fraction=1.01),
         progress(fraction="1"),
         progress(message=None),
