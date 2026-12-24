@@ -1,0 +1,14 @@
+# Only what the images are built from may enter the build.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src
+!web
+!docker/web
+**/__pycache__
+**/*.pyc
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+**/.env*

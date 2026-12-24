@@ -1,0 +1,15 @@
+# syntax=docker/dockerfile:1
+
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY web/ ./
+RUN npm run build
+
+FROM nginxinc/nginx-unprivileged:1.29-alpine
+COPY docker/web/nginx.conf docker/web/page-headers.conf /etc/nginx/
+COPY --from=build /web/dist /usr/share/nginx/html
+EXPOSE 8080
+# Skips the image's start script, which edits its configuration and cannot on a read-only disk.
+ENTRYPOINT ["nginx", "-g", "daemon off;"]
