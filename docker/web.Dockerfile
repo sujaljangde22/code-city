@@ -9,7 +9,7 @@ COPY web/ ./
 ARG VITE_SITE_URL=
 RUN VITE_SITE_URL="$VITE_SITE_URL" npm run build
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY docker/web/nginx.conf docker/web/page-headers.conf /etc/nginx/
 COPY --from=build /web/dist /usr/share/nginx/html
 # Speaks the PROXY protocol: see docker/web/nginx.conf.
