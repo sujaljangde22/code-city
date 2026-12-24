@@ -89,6 +89,21 @@ def test_events_written_while_nobody_listens_are_not_lost(database: str, sql: ps
         assert next(events).id == 2
 
 
+def test_a_malformed_notification_does_not_end_live_updates(database: str, sql: psycopg.Connection) -> None:
+    """Postgres lets every role notify every channel."""
+    job = add_job(sql)
+    with (
+        serve(database, ping_seconds=60) as live,
+        live.http.stream("GET", f"/api/jobs/{job}/events") as response,
+    ):
+        events = read_events(response.iter_lines())
+        emit(sql, job, "progress")
+        assert next(events).id == 1
+        sql.execute("SELECT pg_notify('codecity_events', 'not a uuid')")
+        finish(sql, job)
+        assert next(events).id == 2  # without waiting for the ping
+
+
 def test_one_listener_serves_many_streams(database: str, sql: psycopg.Connection) -> None:
     job = add_job(sql)
     with serve(database, max_streams_per_client=50) as live:

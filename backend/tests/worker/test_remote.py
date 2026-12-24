@@ -4,6 +4,7 @@ import json
 import os
 import stat
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -80,10 +81,11 @@ def test_only_the_protocol_of_the_remote_is_allowed(tmp_path: Path, upstream: Pa
 
 SHELL_ADDS = {"PATH", "PWD", "OLDPWD", "SHLVL", "_", "__CF_USER_TEXT_ENCODING"}
 FAKE_GIT = """
-import json, os, sys
+import json, os, sys, time
 with open({log!r}, "a") as log:
     print(json.dumps({{"argv": sys.argv[1:], "env": dict(os.environ)}}), file=log)
 sys.stderr.write({stderr!r})
+time.sleep({seconds})
 if "ls-remote" in sys.argv:
     print("{sha}\\tHEAD")
 sys.exit({code})
@@ -94,11 +96,13 @@ sys.exit({code})
 def fake_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     log = tmp_path / "work" / "log"
 
-    def install(stderr: str = "", code: int = 0) -> Path:
+    def install(stderr: str = "", code: int = 0, seconds: float = 0) -> Path:
         folder = tmp_path / "work" / "bin"  # the sandbox lets git run from there
         folder.mkdir(parents=True)
         program, script = folder / "git.py", folder / "git"
-        program.write_text(FAKE_GIT.format(log=str(log), stderr=stderr, sha="a" * 40, code=code))
+        program.write_text(
+            FAKE_GIT.format(log=str(log), stderr=stderr, sha="a" * 40, code=code, seconds=seconds)
+        )
         script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{program}" "$@"\n')
         script.chmod(script.stat().st_mode | stat.S_IXUSR)
         monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
@@ -180,10 +184,20 @@ def test_failures_are_told_apart(tmp_path: Path, fake_git, stderr: str, code: st
     assert (caught.value.code, caught.value.retryable) == (code, retryable)
 
 
+def test_an_answer_that_does_not_come_is_worth_a_retry(tmp_path: Path, fake_git) -> None:
+    fake_git("", 0, seconds=30)
+    client = remote(tmp_path, replace(LIMITS, lookup_timeout=1))
+    with pytest.raises(AnalysisError) as caught:
+        client.head(github(RepoRef("o", "r")))
+    assert (caught.value.code, caught.value.retryable) == ("internal", True)
+
+
 @pytest.mark.network
 def test_github_for_real(tmp_path: Path) -> None:
     client = remote(tmp_path)
     assert len(client.head(github(RepoRef("octocat", "Hello-World")))) == 40
+    renamed, current = RepoRef("strongloop", "express"), RepoRef("expressjs", "express")
+    assert client.head(github(renamed)) == client.head(github(current))
     with pytest.raises(AnalysisError) as caught:
         client.head(github(RepoRef("octocat", "this-repository-does-not-exist-7f3a")))
     assert caught.value.code == "not_found"

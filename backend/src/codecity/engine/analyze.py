@@ -16,6 +16,7 @@ from codecity.engine.classify import is_generated
 from codecity.engine.coupling import coupled_pairs
 from codecity.engine.districts import plan_districts
 from codecity.engine.facts import file_facts
+from codecity.engine.format import displayable
 from codecity.engine.git import GitRepo
 from codecity.engine.history import read_history
 from codecity.engine.imports import Span, resolve_imports
@@ -104,7 +105,7 @@ def analyze(
         city, sizes, counts, warnings = _plan_city(repo, history, snapshots, options)
     meta: dict[str, Any] = {
         "engine": __version__,
-        "repo": {"owner": owner, "name": name, "head": history.head, "branch": history.branch},
+        "repo": {"owner": owner, "name": name, "head": history.head, "branch": displayable(history.branch)},
         "generatedAt": int(clock()),
         "counts": counts,
         "params": {
@@ -148,7 +149,7 @@ def analyze(
 
     prediction = None
     if predictor is not None:
-        with run.stage("predict", "Predicting bugs"):
+        with run.stage("predict", "Scoring files"):
             prediction = predictor(history, file_facts(repo, history, options=options, cache=cache))
             meta["prediction"] = prediction.meta
 
@@ -209,8 +210,8 @@ class _DistrictProgress:
     def __init__(self, city: City) -> None:
         self._waiting: dict[BlobKey, set[int]] = defaultdict(set)
         self._left = [0] * len(city.districts)
-        for district in range(len(city.districts)):
-            for row in city.district_range(district):
+        for district, rows in enumerate(city.district_ranges):
+            for row in rows:
                 for _, path, blob in city.files[row].timeline.versions():
                     if blob is None:
                         continue

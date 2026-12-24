@@ -13,6 +13,8 @@ from typing import Any
 
 
 def describe(exc: BaseException) -> str:
+    while isinstance(exc, BaseExceptionGroup):  # task groups wrap even a single error
+        exc = exc.exceptions[0]
     frames = traceback.extract_tb(exc.__traceback__)
     ours = [f for f in frames if "codecity" in PurePath(f.filename).parts] or frames
     place = f" at {PurePath(ours[-1].filename).name}:{ours[-1].lineno}" if ours else ""

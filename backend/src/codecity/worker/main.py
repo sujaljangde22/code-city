@@ -24,14 +24,14 @@ from codecity.worker import landlock
 from codecity.worker.analysis import ENGINE_COMMAND, AnalysisLimits
 from codecity.worker.config import MIB, WorkerSettings
 from codecity.worker.errors import ShuttingDown
-from codecity.worker.hardening import hide_from_children
+from codecity.worker.hardening import adopt_orphans, hide_from_children
 from codecity.worker.lease import Lease
 from codecity.worker.queue import JobQueue, Retention, RetryPolicy
 from codecity.worker.remote import CloneLimits, Remote, github
 from codecity.worker.runner import JobLimits, JobRunner
 
 _log = logging.getLogger("codecity.worker")
-_CLEAN_SECONDS = 600.0
+_CLEAN_SECONDS = 60.0
 _RECOVERY_SECONDS = 3.0
 
 
@@ -91,6 +91,8 @@ class Worker:
             chunks=timedelta(hours=settings.keep_chunks_hours),
             jobs=timedelta(days=settings.keep_jobs_days),
             superseded_cities=timedelta(days=settings.keep_old_cities_days),
+            chunk_bytes=settings.max_chunks_mib * MIB,
+            city_bytes=settings.max_cities_mib * MIB,
         )
         self._chores = [Every(settings.lease_seconds / 3, self._reap), Every(_CLEAN_SECONDS, self._clean)]
 
@@ -170,6 +172,7 @@ def serve(
     """Work until SIGTERM. Only tests pass another `resolve` or `command`."""
     logs.configure(settings.log_level)
     hide_from_children()
+    adopt_orphans()
     stop = StopSignal()
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, lambda *_: stop.set())

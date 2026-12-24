@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 
-from codecity.server.logs import JsonFormatter, event
+from codecity.server.logs import JsonFormatter, describe, event
 
 
 def test_logs_are_json_and_leave_out_exception_texts(caplog) -> None:
@@ -20,3 +20,7 @@ def test_logs_are_json_and_leave_out_exception_texts(caplog) -> None:
     assert entry["error"].startswith("ValueError at test_logs.py:")
     assert "private text" not in line
     assert "192.0.2.1" not in line
+
+
+def test_an_error_inside_a_task_group_is_named() -> None:
+    assert describe(ExceptionGroup("tasks", [ExceptionGroup("more", [KeyError("private")])])) == "KeyError"

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import gzip
+import random
+import tracemalloc
 import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -146,7 +148,7 @@ def test_cities(api: httpx.Client, sql: psycopg.Connection) -> None:
     add_city(sql)
     summary = api.get("/api/cities/pallets/flask").json()
     assert summary | {"analysedAt": 0} == {
-        "owner": "Pallets", "name": "Flask", "sha": SHA,
+        "owner": "Pallets", "name": "Flask", "sha": SHA, "engine": "0.1.0",
         "url": f"/api/cities/Pallets/Flask/{SHA}.bin?engine=0.1.0",
         "bytes": 4, "files": 3, "commits": 2, "firstCommit": 10, "lastCommit": 20, "analysedAt": 0,
     }  # fmt: skip
@@ -159,6 +161,49 @@ def test_cities(api: httpx.Client, sql: psycopg.Connection) -> None:
     assert response.headers["Cache-Control"] == "public, max-age=31536000, immutable"
     unchanged = api.get(summary["url"], headers={"If-None-Match": response.headers["ETag"]})
     assert (unchanged.status_code, unchanged.content) == (304, b"")
+    for tags in (f'"x", W/{response.headers["ETag"]}', "*"):  # as a proxy that compresses may send it
+        assert api.get(summary["url"], headers={"If-None-Match": tags}).status_code == 304
+    assert api.get(summary["url"], headers={"If-None-Match": '"x"'}).status_code == 200
+
+
+def test_a_large_city_is_never_in_memory_as_a_whole(database: str, sql: psycopg.Connection) -> None:
+    """Else a few slow downloads of one large city would take the API down for everybody."""
+    large = random.Random(1).randbytes(20_000_000)
+    add_city(sql)
+    sql.execute("UPDATE cities SET artifact = %b", [large])
+    with serve(database) as live:
+        path = f"/api/cities/pallets/flask/{SHA}.bin?engine=0.1.0"
+        tracemalloc.start()
+        try:
+            with live.http.stream("GET", path) as response:
+                assert int(response.headers["Content-Length"]) == len(large)
+                assert sum(map(len, response.iter_raw())) == len(large)
+            assert tracemalloc.get_traced_memory()[1] < 5_000_000
+        finally:
+            tracemalloc.stop()
+        with live.http.stream("GET", path) as response:
+            assert b"".join(response.iter_raw()) == large
+
+
+def test_a_city_that_vanishes_during_the_download_is_not_taken_for_complete(
+    database: str, sql: psycopg.Connection
+) -> None:
+    add_city(sql)
+    sql.execute("UPDATE cities SET artifact = %b", [random.Random(1).randbytes(20_000_000)])
+    with (
+        serve(database) as live,
+        live.http.stream("GET", f"/api/cities/pallets/flask/{SHA}.bin?engine=0.1.0") as response,
+        pytest.raises(httpx.RemoteProtocolError),
+    ):
+        sql.execute("DELETE FROM cities")
+        for _ in response.iter_raw():
+            pass
+
+
+@pytest.mark.parametrize("engine", ["%00", "x" * 41, "%ED%A0%80", "'"])
+def test_an_impossible_engine_version_is_refused(api: httpx.Client, engine: str) -> None:
+    response = api.get(f"/api/cities/pallets/flask/{SHA}.bin?engine={engine}")
+    assert (response.status_code, response.json()["error"]["code"]) == (400, "bad_request")
 
 
 def test_a_new_engine_gets_a_new_url(api: httpx.Client, sql: psycopg.Connection) -> None:
@@ -179,12 +224,13 @@ def test_security_headers_are_on_every_answer(api: httpx.Client) -> None:
         assert "server" not in response.headers
 
 
-def test_health_follows_the_database(database: str) -> None:
+def test_health_follows_the_database(database: str, caplog: pytest.LogCaptureFixture) -> None:
     with serve(database) as live:
         assert live.http.get("/healthz").status_code == 200
     with serve("postgresql://nobody@127.0.0.1:1/none") as live:
         response = live.http.get("/healthz")
     assert (response.status_code, response.json()["error"]["code"]) == (503, "unavailable")
+    assert any(r.getMessage() == "database_unavailable" and r.exc_info for r in caplog.records)
 
 
 def test_unexpected_errors_are_clean(api: httpx.Client, sql: psycopg.Connection) -> None:

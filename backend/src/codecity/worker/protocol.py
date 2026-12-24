@@ -27,7 +27,7 @@ _MAX_PROGRESS_FRAMES = 100_000
 _MAX_MESSAGE = 300
 _MAX_DISTRICTS = 65_536  # FILE.district is a u16
 
-_STAGES = frozenset(get_args(Stage)) - {"clone"}
+_STAGES = get_args(Stage)[1:]  # in their order, without "clone"
 _ERROR_CODES = frozenset({"repo_too_large", "timeout", "empty_repo", "too_many_commits", "internal"})
 _PLACE = re.compile(r"[A-Za-z0-9_.:\[\] ]{0,200}")
 
@@ -82,6 +82,7 @@ class Decoder:
         self._total = 0
         self._progress_frames = 0
         self._last_fraction = 0.0
+        self._stage = 0
         self._districts_left: set[int] | None = None  # None until the skeleton has come
         self._ended = False
 
@@ -127,6 +128,9 @@ class Decoder:
         stage, fraction = values.get("stage"), values.get("fraction")
         if not isinstance(stage, str) or stage not in _STAGES:
             raise ProtocolError("unknown stage")
+        if _STAGES.index(stage) < self._stage:
+            raise ProtocolError("a stage came back")
+        self._stage = _STAGES.index(stage)
         if not isinstance(fraction, int | float) or not 0 <= fraction <= 1:  # also refuses NaN
             raise ProtocolError("fraction out of range")
         self._last_fraction = max(self._last_fraction, float(fraction))

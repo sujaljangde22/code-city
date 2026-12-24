@@ -30,6 +30,7 @@ from codecity.engine.model import (
     Prediction,
     ProgressEvent,
 )
+from codecity.engine.parse import BlobFacts
 from codecity.engine.timeline import choose_snapshots
 
 FIXED = AnalyzeOptions(parse_workers=1)
@@ -296,6 +297,28 @@ def test_limits(builder: RepoBuilder) -> None:
     assert any("not parsed" in text for text in city.meta["warnings"])
     assert rows(city, "TIME", 0, "loc", "functions") == [(100, 0)]
     assert not city["FILE"]["flags"][0] & FileFlag.PARSED
+
+
+def test_counts_beyond_u32_saturate(builder: RepoBuilder, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A few MB of pack can hold a file of billions of empty lines, rewritten in every commit."""
+    builder.commit({"a.txt": "x\n"})
+    builder.commit({"a.txt": "y\n"})
+    repo = builder.build()
+    history = read_history(repo)
+    for commit in history.commits:
+        commit.changes[0].added = 2**33
+    monkeypatch.setattr("codecity.engine.analyze.read_history", lambda *_, **__: history)
+    monkeypatch.setattr("codecity.engine.blobs.parse", lambda *_: BlobFacts(2**33))
+    city = read(run(repo))
+    assert rows(city, "HEAT", 0, "churn") == [(NONE,), (NONE,)]
+    assert rows(city, "TIME", 0, "loc") == [(NONE - 1,)]  # NONE itself would mean "deleted"
+
+
+def test_the_branch_name_is_cleaned_like_every_other_text(builder: RepoBuilder) -> None:
+    builder.commit({"a.txt": "x\n"})
+    repo = builder.build()
+    git(repo.git_dir, "branch", "-m", "main", "m\u202eain")
+    assert read(run(repo)).meta["repo"]["branch"] == "m\ufffdain"
 
 
 def test_repository_without_text(builder: RepoBuilder) -> None:

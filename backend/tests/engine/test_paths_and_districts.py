@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -77,6 +79,24 @@ def test_large_folders_are_split_and_tiny_ones_merged() -> None:
     paths += ["src/main.py", "src/one/only.py"]
     districts = {"/".join(d.folder): len(d.paths) for d in plan_districts(paths)}
     assert districts == {"": 2, "docs": 2, "src": 2, "src/api": 80, "src/core": 120}
+
+
+def test_thousands_of_small_top_level_folders_do_not_become_thousands_of_districts() -> None:
+    """Each district is a chunk that a browser fetches on its own."""
+    paths = [f"kata{i}/solution.py" for i in range(5_000)] + [f"lib/f{i}.py" for i in range(100)]
+    districts = {"/".join(d.folder): len(d.paths) for d in plan_districts(paths)}
+    assert districts == {"": 5_000, "lib": 100}
+    few = [f"kata{i}/solution.py" for i in range(100)]
+    assert len(plan_districts(few)) == 100  # as long as they are few, all of them stand on their own
+
+
+def test_deep_folders_do_not_take_quadratic_time_per_file() -> None:
+    folder = "/".join(["d"] * 2_000)
+    paths = [f"{folder}/f{i}.py" for i in range(2_000)]
+    started = time.process_time()
+    assert [len(d.paths) for d in plan_districts(paths)] == [2_000]
+    assert len(folder_tree(paths)) == 2_001
+    assert time.process_time() - started < 2
 
 
 NAMES = st.sampled_from(["a", "b", "c", "lib", "é"])

@@ -29,7 +29,9 @@ One analysed repository is one `CCTY` container. The Python writer/reader is
   `(district, path)`, so each district is one contiguous range.
 - **snapshot index** `0..S-1`: oldest to newest, `S <= 120`. The last one is HEAD.
   Order is mainline order. `SNAP.time` is the raw committer time, which can step backwards.
-- **string index**: into `STRS`.
+- **string index**: into `STRS`. Text from the repository is made safe to show: control characters, line
+  separators, marks that change the reading direction and bytes that are not UTF-8 become U+FFFD, and text
+  is cut at 4096 characters.
 
 ## Sections
 `CSR` means: `u32 offsets[rows+1]`, then value columns of length `N = offsets[rows]`.
@@ -55,7 +57,8 @@ Row `i` owns entries `offsets[i] .. offsets[i+1]-1`.
 entry. Before the first entry the file does not exist. `loc = NONE` means the file is
 absent from that snapshot on (deleted; it may be revived by a later entry).
 `complexity` is the sum of cyclomatic complexity over the file's functions and its
-module-level code; 0 when the language is not parsed. u16 columns saturate at 65535.
+module-level code; 0 when the language is not parsed. u16 columns saturate at 65535, and
+`TIME.loc` and `HEAT.churn` at the end of u32 (4294967294 for `loc`, because NONE means deleted).
 
 **HEAT** holds totals for commits in `(snap[i-1], snap[i]]`, not running totals.
 `churn` = lines added + deleted. `fixes` = commits classified as bug fixes.
@@ -83,7 +86,7 @@ Binary files, lockfiles, minified and vendored files are left out; `META.counts`
 ## META
 ```jsonc
 {
-  "engine": "0.1.0",
+  "engine": "0.2.0",
   "repo": {"owner": "pallets", "name": "flask", "head": "<40 hex>", "branch": "main"},
   "generatedAt": 1790000000,
   "counts": {"commits": 0, "mainline": 0, "files": 0, "authors": 0,
@@ -96,6 +99,11 @@ Binary files, lockfiles, minified and vendored files are left out; `META.counts`
                  "withinTestedRange": true}  // the repo meets the size and activity rules of ML_PROTOCOL.md
 }
 ```
+
+`prediction.withinTestedRange` applies the rules by which the test repositories were chosen, as of the last commit
+(`cutoff`): at least 60 candidate files, at least 100 qualifying fixes in the 24 months before it, 180 days of history, and
+at most 1 % of mainline dates out of order by over 30 days. Outside that range the scores were never tested.
+`PRED` is NaN for files that are not candidates: deleted, tests, or in a language that is not parsed.
 
 ## Streaming chunks (flags bit 0 set)
 1. **Skeleton**: `META, STRS, SNAP, DIRS, DIST, FILE`. Enough to lay out every plot.
