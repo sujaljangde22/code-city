@@ -63,7 +63,7 @@ export function testCity({ files, times, imports = [], coupling = [] }: TestCity
       params: { maxSnapshots: 120, couplingMaxFiles: 30, couplingMinTogether: 5, couplingMinStrength: 0.3 },
       timingsMs: {},
       warnings: [],
-      prediction: { model: 'most-changed-files', horizonDays: 180, cutoff: times[last], inTrainingSet: false },
+      prediction: { model: 'most-changed-files', horizonDays: 180, cutoff: times[last], inTrainingSet: false, withinTestedRange: true },
     },
     strings,
     fileCount: files.length,

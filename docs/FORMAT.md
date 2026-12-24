@@ -92,7 +92,8 @@ Binary files, lockfiles, minified and vendored files are left out; `META.counts`
   "timingsMs": {"history": 0, "sizes": 0, "parse": 0, "coupling": 0, "encode": 0},
   "warnings": ["human readable"],
   // present only with PRED
-  "prediction": {"model": "id", "horizonDays": 180, "cutoff": 1790000000, "inTrainingSet": false}
+  "prediction": {"model": "id", "horizonDays": 180, "cutoff": 1790000000, "inTrainingSet": false,
+                 "withinTestedRange": true}  // the repo meets the size and activity rules of ML_PROTOCOL.md
 }
 ```
 
