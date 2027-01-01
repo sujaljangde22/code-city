@@ -15,7 +15,7 @@
     "bench": "node bench/run.ts"
   },
   "dependencies": {
-    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/hanken-grotesk": "^6.0.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
@@ -27,7 +27,7 @@
     "happy-dom": "^21.0.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
